@@ -81,6 +81,10 @@ export function App() {
   const showStartRef = useRef<boolean>(showStartScreen);
   showStartRef.current = showStartScreen;
 
+  const [isPaused, setIsPaused] = useState<boolean>(false);
+  const isPausedRef = useRef<boolean>(isPaused);
+  isPausedRef.current = isPaused;
+
   const [activeModal, setActiveModal] = useState<ActiveModal>('none');
   const [showTehTarikGame, setShowTehTarikGame] = useState<boolean>(false);
   const [offlineSummary, setOfflineSummary] = useState<OfflineSummary | null>(
@@ -142,7 +146,7 @@ export function App() {
     camStartY: 0,
   });
 
-  // Main 60fps simulation + canvas render loop
+  // Main 60fps simulation + canvas render loop (auto-pauses on Start Screen, Manual TUTUP, or Build Mode!)
   useEffect(() => {
     let rafId = 0;
     let lastTime = performance.now();
@@ -152,7 +156,7 @@ export function App() {
       const dt = Math.min(0.08, (now - lastTime) / 1000);
       lastTime = now;
 
-      if (!showStartRef.current) {
+      if (!showStartRef.current && !isPausedRef.current && !buildModeRef.current.active) {
         stepSimulation(stateRef.current, dt);
       }
 
@@ -177,7 +181,8 @@ export function App() {
             cameraRef.current,
             buildModeRef.current,
             selectedRef.current,
-            now
+            now,
+            isPausedRef.current
           );
         }
       }
@@ -210,13 +215,18 @@ export function App() {
     };
   }, []);
 
-  // Keyboard shortcuts (R to rotate in build mode, Esc to close)
+  // Keyboard shortcuts (R to rotate in build mode, P to toggle Pause/Tutup, Esc to close)
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return;
       if (e.key === 'r' || e.key === 'R') {
         if (buildModeRef.current.active) {
           setBuildMode((b) => ({ ...b, rotation: ((b.rotation + 1) % 4) as Direction }));
+          sound.playClick();
+        }
+      } else if (e.key === 'p' || e.key === 'P') {
+        if (!showStartRef.current) {
+          setIsPaused((prev) => !prev);
           sound.playClick();
         }
       } else if (e.key === 'Escape') {
@@ -794,6 +804,7 @@ export function App() {
       rotation: 0,
       hoverTile: null,
     });
+    setIsPaused(false);
     setShowStartScreen(false);
     sound.playLevelUp();
     showToast(`${fresh.shopName} is now OPEN 24 JAM! 🚀`);
@@ -826,6 +837,20 @@ export function App() {
         <>
           <TopHud
             state={state}
+            isPaused={isPaused}
+            isRenovating={buildMode.active}
+            onTogglePause={() => {
+              sound.playClick();
+              setIsPaused((prev) => {
+                const next = !prev;
+                showToast(
+                  next
+                    ? '🪧 Kedai Tutup — customers & timers paused!'
+                    : '🟢 Kedai Buka! Back in business!'
+                );
+                return next;
+              });
+            }}
             onActivateFever={() => {
               if (state.feverMeter >= 100 && state.feverTimer <= 0) {
                 sound.playOrderPop();

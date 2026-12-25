@@ -394,7 +394,8 @@ function drawRoadAndKakiLima(
   gridSize: number,
   kakiLimaUnlocked: boolean,
   buildActive: boolean,
-  isNight: boolean
+  isNight: boolean,
+  shopClosed = false
 ) {
   // Asphalt Malaysian street outside Kaki Lima (ty = gridSize + 1 .. gridSize + 3)
   const rTL = tileToIso(-1.5, gridSize + 1);
@@ -443,14 +444,22 @@ function drawRoadAndKakiLima(
     drawDiamond(ctx, p.sx, p.sy, TILE_W, TILE_H, tx % 2 === 0 ? sidewalkA : sidewalkB, stroke);
   }
 
-  // Entrance welcome mat
+  // Entrance welcome mat (flips to TUTUP when closed/renovating!)
   const ent = getEntranceTile(gridSize);
   const entP = tileToIso(ent.tx, ent.ty);
-  drawDiamond(ctx, entP.sx, entP.sy + 4, TILE_W * 0.72, TILE_H * 0.72, '#B5382A', '#F6C453');
-  ctx.fillStyle = '#FFF3D1';
+  drawDiamond(
+    ctx,
+    entP.sx,
+    entP.sy + 4,
+    TILE_W * 0.72,
+    TILE_H * 0.72,
+    shopClosed ? '#334155' : '#B5382A',
+    shopClosed ? '#EF4444' : '#F6C453'
+  );
+  ctx.fillStyle = shopClosed ? '#FCA5A5' : '#FFF3D1';
   ctx.font = '700 8px "Fredoka", sans-serif';
   ctx.textAlign = 'center';
-  ctx.fillText('MASUK', entP.sx, entP.sy + TILE_H / 2 + 3);
+  ctx.fillText(shopClosed ? 'TUTUP' : 'MASUK', entP.sx, entP.sy + TILE_H / 2 + 3);
 }
 
 function drawStreetVehicles(
@@ -1612,7 +1621,8 @@ export function renderGameCanvas(
   camera: CameraState,
   buildMode: BuildModeState,
   selected: SelectedEntity,
-  nowMs: number
+  nowMs: number,
+  shopClosed = false
 ) {
   const nowSec = nowMs / 1000;
   const theme = FLOOR_THEME_MAP[state.floorTheme] ?? FLOOR_THEME_MAP.kopitiam_jade;
@@ -1732,7 +1742,8 @@ export function renderGameCanvas(
     state.gridSize,
     state.kakiLimaUnlocked,
     buildMode.active,
-    day.isNight || isBlackout
+    day.isNight || isBlackout,
+    shopClosed || buildMode.active
   );
 
   // 6. Build Mode Ghost Tile Preview

@@ -1494,6 +1494,24 @@ h3,
 }
 
 /* v3 STYLES: TAPAU WIDGET, TEH TARIK MINI-GAME, COMBO BOX, BUSKER PILL */
+.shop-sign-btn {
+  font-family: 'Fredoka', sans-serif;
+  letter-spacing: 0.03em;
+  padding: 0 11px;
+}
+
+.shop-sign-btn.shop-open {
+  background: linear-gradient(180deg, #e7f7ef 0%, #c8ebd9 100%);
+  border-color: #1f6f5f;
+  color: #124d41;
+}
+
+.shop-sign-btn.shop-closed {
+  background: linear-gradient(180deg, #dc2626 0%, #991b1b 100%);
+  border-color: #fde047;
+  color: #fef9c3;
+}
+
 .busker-pill {
   background: linear-gradient(180deg, #dbeafe 0%, #bfdbfe 100%);
   border-color: #2563eb;

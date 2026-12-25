@@ -1,9 +1,12 @@
-import { FastForward, Settings, Sparkles, Star, Volume2, VolumeX } from 'lucide-react';
+import { FastForward, Pause, Play, Settings, Sparkles, Star, Volume2, VolumeX } from 'lucide-react';
 import { getDayPhaseInfo } from '../game/simulation';
 import type { GameState } from '../game/types';
 
 interface TopHudProps {
   state: GameState;
+  isPaused: boolean;
+  isRenovating: boolean;
+  onTogglePause: () => void;
   onActivateFever: () => void;
   onFixBlackout: () => void;
   onToggleMute: () => void;
@@ -13,6 +16,9 @@ interface TopHudProps {
 
 export function TopHud({
   state,
+  isPaused,
+  isRenovating,
+  onTogglePause,
   onActivateFever,
   onFixBlackout,
   onToggleMute,
@@ -123,6 +129,20 @@ export function TopHud({
           </button>
 
           <button
+            id="btn-pause-shop"
+            className={`icon-btn shop-sign-btn ${isPaused ? 'shop-closed' : 'shop-open'}`}
+            onClick={onTogglePause}
+            title={
+              isPaused
+                ? 'Shop is CLOSED (Paused) — click to reopen (Shortcut: P)'
+                : 'Close shop & pause customers while upgrading (Shortcut: P)'
+            }
+          >
+            {isPaused ? <Play size={15} fill="currentColor" /> : <Pause size={15} />}
+            <span>{isPaused ? 'TUTUP' : 'BUKA'}</span>
+          </button>
+
+          <button
             id="btn-speed"
             className={`icon-btn ${state.gameSpeed === 2 ? 'active-toggle' : ''}`}
             onClick={onToggleSpeed}
@@ -152,8 +172,39 @@ export function TopHud({
         </div>
       </header>
 
-      {/* Priority 1: TNB Blackout Emergency Banner */}
-      {state.blackout ? (
+      {/* Renovation Auto-Pause OR Manual Closed Banner takes clean priority */}
+      {isRenovating ? (
+        <div
+          className="event-banner"
+          id="renovation-pause-banner"
+          style={{ borderColor: '#f59e0b', background: 'rgba(69, 36, 15, 0.95)' }}
+        >
+          <span className="event-banner-emoji">🛠️</span>
+          <div className="event-banner-text">
+            <strong>SEDANG UBAHSUAI (Renovating — Paused)</strong>
+            <span>Customers, patience &amp; timers are paused while you decorate. Click Done when ready!</span>
+          </div>
+        </div>
+      ) : isPaused ? (
+        <div
+          className="event-banner"
+          id="shop-paused-banner"
+          style={{ borderColor: '#ef4444', background: 'rgba(69, 15, 15, 0.95)' }}
+        >
+          <span className="event-banner-emoji">🪧</span>
+          <div className="event-banner-text">
+            <strong>KEDAI TUTUP (Shop Closed &amp; Paused)</strong>
+            <span>Take your time upgrading menus, hiring staff, or redesigning without losing Popularity ★.</span>
+          </div>
+          <button
+            id="btn-resume-shop"
+            className="btn btn-primary btn-sm"
+            onClick={onTogglePause}
+          >
+            ▶ Buka Kedai
+          </button>
+        </div>
+      ) : state.blackout ? (
         <div
           className="event-banner"
           id="blackout-banner"
