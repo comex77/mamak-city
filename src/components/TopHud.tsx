@@ -1,4 +1,15 @@
-import { FastForward, Pause, Play, Settings, Sparkles, Star, Volume2, VolumeX } from 'lucide-react';
+import {
+  FastForward,
+  Music,
+  Pause,
+  Play,
+  Settings,
+  Sparkles,
+  Star,
+  Volume2,
+  VolumeX,
+} from 'lucide-react';
+import { FESTIVAL_MAP } from '../game/data';
 import { getDayPhaseInfo } from '../game/simulation';
 import type { GameState } from '../game/types';
 
@@ -9,6 +20,7 @@ interface TopHudProps {
   onTogglePause: () => void;
   onActivateFever: () => void;
   onFixBlackout: () => void;
+  onToggleMusic: () => void;
   onToggleMute: () => void;
   onToggleSpeed: () => void;
   onOpenSettings: () => void;
@@ -21,6 +33,7 @@ export function TopHud({
   onTogglePause,
   onActivateFever,
   onFixBlackout,
+  onToggleMusic,
   onToggleMute,
   onToggleSpeed,
   onOpenSettings,
@@ -31,6 +44,7 @@ export function TopHud({
   const day = getDayPhaseInfo(state.timeOfDay);
   const inspWarning = state.inspector?.phase === 'warning';
   const buskerPlaying = Boolean(state.busker && state.busker.musicTimer > 0);
+  const festival = state.activeFestival && state.activeFestival !== 'none' ? FESTIVAL_MAP[state.activeFestival] : null;
 
   return (
     <div className="top-hud-stack">
@@ -81,6 +95,23 @@ export function TopHud({
             <span>{day.emoji}</span>
             <span>{day.label}</span>
           </div>
+
+          {festival && (
+            <button
+              id="hud-festival-pill"
+              className="hud-pill"
+              onClick={onOpenSettings}
+              style={{
+                cursor: 'pointer',
+                background: 'linear-gradient(135deg, #fff7ed 0%, #fef3c7 100%)',
+                borderColor: festival.accent,
+              }}
+              title={`${festival.name}: ${festival.bonusText} (Click to switch)`}
+            >
+              <span>{festival.emoji}</span>
+              <span className="hide-sm">{festival.name}</span>
+            </button>
+          )}
 
           {state.oyenAuraTimer > 0 && (
             <div
@@ -153,6 +184,15 @@ export function TopHud({
           </button>
 
           <button
+            id="btn-music"
+            className={`icon-btn ${state.musicOn && !state.muted ? 'active-toggle' : ''}`}
+            onClick={onToggleMusic}
+            title={state.musicOn ? 'Turn Off Kopitiam Lo-Fi Music' : 'Play Cozy Kopitiam Lo-Fi Music'}
+          >
+            <Music size={15} />
+          </button>
+
+          <button
             id="btn-mute"
             className="icon-btn"
             onClick={onToggleMute}
@@ -165,7 +205,7 @@ export function TopHud({
             id="btn-settings"
             className="icon-btn"
             onClick={onOpenSettings}
-            title="Shop Settings & Save"
+            title="Shop Settings, Festivals & Save"
           >
             <Settings size={16} />
           </button>

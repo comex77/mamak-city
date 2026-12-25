@@ -16,6 +16,7 @@ import { TopHud } from './components/TopHud';
 import { sound } from './game/audio';
 import {
   DISH_MAP,
+  FESTIVAL_MAP,
   FURNITURE_MAP,
   INGREDIENTS,
   INGREDIENT_LIST,
@@ -56,11 +57,13 @@ import type {
   BuildModeState,
   Direction,
   DishCategory,
+  FestivalId,
   FloorThemeId,
   GameState,
   IngredientId,
   OfflineSummary,
   SelectedEntity,
+  StaffOutfitId,
   StaffRole,
   StarterPresetId,
 } from './game/types';
@@ -407,12 +410,22 @@ export function App() {
         return;
       }
 
-      if (state.rm < def.cost) {
+      if (!state.inventory) state.inventory = {};
+      const storedQty = state.inventory[defId] ?? 0;
+      const fromStorage = storedQty > 0;
+
+      if (!fromStorage && state.rm < def.cost) {
         showToast(`Need RM ${def.cost} to buy ${def.name}!`);
         return;
       }
 
-      state.rm -= def.cost;
+      if (fromStorage) {
+        state.inventory[defId] = storedQty - 1;
+        if (state.inventory[defId] <= 0) delete state.inventory[defId];
+      } else {
+        state.rm -= def.cost;
+      }
+
       state.stats.furniture_placed += 1;
       state.furniture.push({
         uid: makeUid('furn'),
@@ -423,7 +436,14 @@ export function App() {
         dirty: false,
         dirtLevel: 0,
       });
-      spawnFloatingText(state, tile.tx, tile.ty, `+${def.popularity}★ ${def.name}`, '#A7F3A0', 1.0);
+      spawnFloatingText(
+        state,
+        tile.tx,
+        tile.ty,
+        fromStorage ? `📦 Placed ${def.name} (Free)` : `+${def.popularity}★ ${def.name}`,
+        '#A7F3A0',
+        1.0
+      );
       spawnParticles(state, tile.tx, tile.ty, 'sparkle', 7);
       sound.playPlace();
       saveGameState(state);
@@ -747,6 +767,37 @@ export function App() {
     forceUi();
   };
 
+  const handleChangeOutfit = (staffUid: string, outfit: StaffOutfitId) => {
+    const staff = stateRef.current.staff.find((s) => s.uid === staffUid);
+    if (!staff) return;
+    staff.outfit = outfit;
+    staff.bubbleText = 'Fuhh bergaya! ✨';
+    staff.bubbleTimer = 2.4;
+    sound.playClick();
+    saveGameState(stateRef.current);
+    forceUi();
+  };
+
+  const handleStoreFurniture = (uid: string) => {
+    const state = stateRef.current;
+    const idx = state.furniture.findIndex((item) => item.uid === uid);
+    if (idx === -1) return;
+    const item = state.furniture[idx];
+    const def = FURNITURE_MAP[item.defId];
+    if (isStove(item.defId) && state.furniture.filter((f) => isStove(f.defId)).length <= 1) {
+      showToast('Keep at least 1 cooking stove in your kitchen!');
+      return;
+    }
+    state.furniture.splice(idx, 1);
+    if (!state.inventory) state.inventory = {};
+    state.inventory[item.defId] = (state.inventory[item.defId] ?? 0) + 1;
+    setSelected(null);
+    sound.playPlace();
+    saveGameState(state);
+    showToast(`📦 Stored ${def?.name ?? 'item'} in Storeroom (re-place free anytime)!`);
+    forceUi();
+  };
+
   const handleSellFurniture = (uid: string) => {
     const state = stateRef.current;
     const idx = state.furniture.findIndex((item) => item.uid === uid);
@@ -866,9 +917,21 @@ export function App() {
                 forceUi();
               }
             }}
+            onToggleMusic={() => {
+              state.musicOn = !state.musicOn;
+              if (state.musicOn && state.muted) {
+                state.muted = false;
+                sound.muted = false;
+              }
+              sound.setMusicEnabled(state.musicOn && !state.muted);
+              saveGameState(state);
+              showToast(state.musicOn ? '🎵 Kopitiam Lo-Fi Music ON!' : '🔇 Lo-Fi Music OFF');
+              forceUi();
+            }}
             onToggleMute={() => {
               state.muted = !state.muted;
               sound.muted = state.muted;
+              sound.setMusicEnabled(state.musicOn && !state.muted);
               saveGameState(state);
               forceUi();
             }}
@@ -930,6 +993,7 @@ export function App() {
               onChangeRole={handleChangeRole}
               onStartMoveFurniture={handleStartMoveFurniture}
               onRotateFurniture={handleRotateFurniture}
+              onStoreFurniture={handleStoreFurniture}
               onSellFurniture={handleSellFurniture}
               onWokBoost={(uid) => {
                 triggerWokHeiBoost(state, uid);
@@ -1035,6 +1099,7 @@ export function App() {
               state={state}
               onClose={() => setActiveModal('none')}
               onChangeRole={handleChangeRole}
+              onChangeOutfit={handleChangeOutfit}
               onBoostStaff={handleBoostStaff}
               onHireStaff={handleHireStaff}
             />
@@ -1065,6 +1130,14 @@ export function App() {
                 state.shopName = name;
                 saveGameState(state);
                 showToast(`Signboard updated to "${name}"!`);
+                forceUi();
+              }}
+              onSelectFestival={(festivalId: FestivalId) => {
+                state.activeFestival = festivalId;
+                const info = FESTIVAL_MAP[festivalId];
+                sound.playLevelUp();
+                saveGameState(state);
+                showToast(`${info.emoji} ${info.name} active! ${info.bonusText}`);
                 forceUi();
               }}
               onManualSave={() => {

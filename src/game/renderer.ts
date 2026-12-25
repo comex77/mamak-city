@@ -4,12 +4,14 @@ import { canPlaceFurnitureAt, getDayPhaseInfo } from './simulation';
 import type {
   BuildModeState,
   BuskerState,
+  FestivalId,
   GameState,
   HygieneGrade,
   InspectorState,
   OyenCatState,
   PlacedFurniture,
   SelectedEntity,
+  StaffOutfitId,
   StreetVehicle,
   TapauOrder,
 } from './types';
@@ -1203,6 +1205,228 @@ function drawFurnitureItem(
       ctx.stroke();
       break;
     }
+
+    case 'satay_grill': {
+      drawIsoBox(ctx, sx, sy + 5, 62, 26, 22, '#52525B', '#3F3F46', '#27272A');
+      // Glowing charcoal ember bed
+      const glow = 0.8 + Math.sin(nowSec * 14) * 0.2;
+      ctx.fillStyle = item.cookingOrderId ? `rgba(255, 92, 26, ${glow})` : '#9A3412';
+      ctx.beginPath();
+      ctx.ellipse(sx, cy - 18, 20, 8.5, 0, 0, Math.PI * 2);
+      ctx.fill();
+      // Satay skewers lined up
+      for (let i = -12; i <= 12; i += 6) {
+        ctx.strokeStyle = '#EAB308';
+        ctx.lineWidth = 1.6;
+        ctx.beginPath();
+        ctx.moveTo(sx + i - 3, cy - 14);
+        ctx.lineTo(sx + i + 4, cy - 23);
+        ctx.stroke();
+        ctx.fillStyle = '#B45309';
+        ctx.beginPath();
+        ctx.arc(sx + i + 1, cy - 19, 2.3, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      if (item.readyDishId) {
+        drawPlatedDish(ctx, sx, cy - 27, item.readyDishId);
+      }
+      break;
+    }
+
+    case 'tandoori_oven': {
+      drawIsoBox(ctx, sx, sy + 4, 56, 28, 28, '#D97706', '#B45309', '#92400E');
+      // Terracotta dome mouth
+      ctx.fillStyle = '#78350F';
+      ctx.beginPath();
+      ctx.ellipse(sx, cy - 24, 14, 7.5, 0, 0, Math.PI * 2);
+      ctx.fill();
+      const firePulse = item.cookingOrderId ? 1 + Math.sin(nowSec * 16) * 0.15 : 0.7;
+      ctx.fillStyle = item.cookingOrderId ? '#FB923C' : '#EA580C';
+      ctx.beginPath();
+      ctx.ellipse(sx, cy - 24, 9 * firePulse, 4.8 * firePulse, 0, 0, Math.PI * 2);
+      ctx.fill();
+      // Copper trim ring
+      ctx.strokeStyle = '#FCD34D';
+      ctx.lineWidth = 1.8;
+      ctx.beginPath();
+      ctx.ellipse(sx, cy - 24, 15, 8, 0, 0, Math.PI * 2);
+      ctx.stroke();
+      if (item.readyDishId) {
+        drawPlatedDish(ctx, sx, cy - 30, item.readyDishId);
+      }
+      break;
+    }
+
+    case 'vip_table': {
+      // Teakwood legs
+      ctx.strokeStyle = '#3E2212';
+      ctx.lineWidth = 3.5;
+      ctx.beginPath();
+      ctx.moveTo(sx - 15, cy - 8);
+      ctx.lineTo(sx - 15, cy + 7);
+      ctx.moveTo(sx + 15, cy - 8);
+      ctx.lineTo(sx + 15, cy + 7);
+      ctx.moveTo(sx, cy - 1);
+      ctx.lineTo(sx, cy + 13);
+      ctx.stroke();
+      // Rich teakwood tabletop with gold rim
+      drawIsoBox(ctx, sx, sy - 6, 56, 28, 7, '#6D3D22', '#4E2A16', '#3B1F10', '#D9A441');
+      // Batik center runner
+      drawDiamond(ctx, sx, sy - 11, 24, 12, '#881337', '#FBBF24');
+      if (item.servedDishId) {
+        drawPlatedDish(ctx, sx, cy - 14, item.servedDishId);
+      } else if (item.dirty) {
+        ctx.fillStyle = '#E2E8F0';
+        ctx.beginPath();
+        ctx.ellipse(sx - 4, cy - 12, 8, 4.5, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = '#92400E';
+        ctx.beginPath();
+        ctx.arc(sx + 4, cy - 11, 3, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      break;
+    }
+
+    case 'rattan_chair': {
+      // Woven rattan chair
+      ctx.strokeStyle = '#7C4D25';
+      ctx.lineWidth = 2.4;
+      ctx.beginPath();
+      ctx.moveTo(sx - 9, cy - 2);
+      ctx.lineTo(sx - 9, cy + 8);
+      ctx.moveTo(sx + 9, cy - 2);
+      ctx.lineTo(sx + 9, cy + 8);
+      ctx.stroke();
+      drawIsoBox(ctx, sx, sy - 2, 28, 14, 5, '#E2B679', '#B98245', '#966430');
+      // Cushion
+      ctx.fillStyle = '#C83E37';
+      ctx.beginPath();
+      ctx.ellipse(sx, cy - 7, 9, 4.5, 0, 0, Math.PI * 2);
+      ctx.fill();
+      // Rounded rattan backrest
+      ctx.strokeStyle = '#C68E4E';
+      ctx.lineWidth = 4;
+      ctx.beginPath();
+      ctx.arc(sx, cy - 13, 10, Math.PI * 1.05, Math.PI * 1.95);
+      ctx.stroke();
+      break;
+    }
+
+    case 'milo_dispenser': {
+      drawIsoBox(ctx, sx, sy + 4, 48, 24, 20, '#E2E8F0', '#0E7C42', '#09582E');
+      // Transparent Milo tank
+      drawIsoBox(ctx, sx, sy - 16, 30, 15, 22, '#6B3E26', '#4A2817', '#381D10', '#A7F3D0');
+      // Milo green lid + glowing LED
+      drawDiamond(ctx, sx, sy - 39, 32, 16, '#15803D', '#FEF08A');
+      ctx.fillStyle = '#4ADE80';
+      ctx.beginPath();
+      ctx.arc(sx + 10, cy - 14, 2.5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#FEF08A';
+      ctx.font = '700 7px "Fredoka", sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText('MILO', sx, cy - 23);
+      break;
+    }
+
+    case 'robot_mop': {
+      const hover = Math.sin(nowSec * 4.5) * 1.8;
+      // Shadow
+      ctx.fillStyle = 'rgba(15, 23, 42, 0.25)';
+      ctx.beginPath();
+      ctx.ellipse(sx, cy + 5, 16, 8, 0, 0, Math.PI * 2);
+      ctx.fill();
+      // Sleek disc body
+      ctx.fillStyle = '#E2E8F0';
+      ctx.beginPath();
+      ctx.ellipse(sx, cy + 1 + hover, 15, 8, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#F8FAFC';
+      ctx.beginPath();
+      ctx.ellipse(sx, cy - 3 + hover, 15, 7.5, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = '#06B6D4';
+      ctx.lineWidth = 2;
+      ctx.stroke();
+      // Pulsing turquoise LED ring
+      const pulse = 0.65 + Math.sin(nowSec * 7) * 0.35;
+      ctx.fillStyle = `rgba(6, 182, 212, ${pulse})`;
+      ctx.beginPath();
+      ctx.ellipse(sx, cy - 3 + hover, 6, 3.2, 0, 0, Math.PI * 2);
+      ctx.fill();
+      break;
+    }
+
+    case 'milo_tower': {
+      // Wooden display pedestal
+      drawIsoBox(ctx, sx, sy + 4, 42, 21, 12, '#B67B44', '#855329', '#673E1C');
+      // Pyramid of vintage green Milo tins (3 bottom, 2 mid, 1 top)
+      const tins = [
+        { dx: -10, dy: -16 },
+        { dx: 0, dy: -13 },
+        { dx: 10, dy: -16 },
+        { dx: -5, dy: -26 },
+        { dx: 5, dy: -26 },
+        { dx: 0, dy: -36 },
+      ];
+      for (const t of tins) {
+        ctx.fillStyle = '#15803D';
+        ctx.fillRect(sx + t.dx - 4.5, cy + t.dy - 9, 9, 10);
+        ctx.fillStyle = '#FACC15';
+        ctx.fillRect(sx + t.dx - 4.5, cy + t.dy - 5, 9, 2.5);
+        ctx.fillStyle = '#22C55E';
+        ctx.beginPath();
+        ctx.ellipse(sx + t.dx, cy + t.dy - 9, 4.5, 2.2, 0, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      break;
+    }
+
+    case 'congkak_corner': {
+      // Low kopi wooden table
+      drawIsoBox(ctx, sx, sy + 4, 52, 26, 14, '#C58B52', '#8D5B2F', '#6B4220');
+      // Boat-shaped Congkak board
+      ctx.fillStyle = '#5C2C16';
+      ctx.beginPath();
+      ctx.ellipse(sx, cy - 12, 19, 6.5, -0.35, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = '#F59E0B';
+      ctx.lineWidth = 1.2;
+      ctx.stroke();
+      // Colorful marble pits
+      const pitColors = ['#38BDF8', '#F43F5E', '#A3E635', '#FBBF24'];
+      for (let i = -2; i <= 2; i++) {
+        ctx.fillStyle = pitColors[Math.abs(i) % pitColors.length];
+        ctx.beginPath();
+        ctx.arc(sx + i * 5.2, cy - 12 - i * 1.8, 1.8, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      break;
+    }
+
+    case 'air_balang': {
+      // Bazar Ramadan folding stall table with red skirt
+      drawIsoBox(ctx, sx, sy + 4, 60, 30, 22, '#FEF3C7', '#DC2626', '#991B1B');
+      // 3 colorful transparent drink jars (Bandung pink, Sirap red, Milo brown)
+      const jars = [
+        { dx: -13, color: '#F472B6', lid: '#EC4899' },
+        { dx: 0, color: '#F59E0B', lid: '#D97706' },
+        { dx: 13, color: '#38BDF8', lid: '#0284C7' },
+      ];
+      for (const j of jars) {
+        ctx.fillStyle = j.color;
+        ctx.fillRect(sx + j.dx - 5.5, cy - 38, 11, 17);
+        ctx.strokeStyle = 'rgba(255,255,255,0.6)';
+        ctx.lineWidth = 1;
+        ctx.strokeRect(sx + j.dx - 5.5, cy - 38, 11, 17);
+        ctx.fillStyle = j.lid;
+        ctx.beginPath();
+        ctx.ellipse(sx + j.dx, cy - 38, 6, 2.8, 0, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      break;
+    }
   }
 
   // Cooking progress bar + interactive "TAP!" badge
@@ -1262,6 +1486,7 @@ function drawCharacter(
     isMoving: boolean;
     isStaff: boolean;
     role?: 'chef' | 'waiter' | 'cleaner';
+    outfit?: StaffOutfitId;
     isVip?: boolean;
     carryingDishId?: string | null;
     stamina?: number;
@@ -1312,7 +1537,16 @@ function drawCharacter(
     ctx.stroke();
   }
 
-  ctx.fillStyle = opts.shirt;
+  // Outfit-aware torso
+  const torsoColor =
+    opts.outfit === 'kopitiam'
+      ? '#F6EFE0'
+      : opts.outfit === 'batik'
+        ? '#6D28D9'
+        : opts.outfit === 'harimau'
+          ? '#FACC15'
+          : opts.shirt;
+  ctx.fillStyle = torsoColor;
   drawRoundedRect(ctx, sx - 9, baseY - 23 - bob, 18, 16, 6);
   ctx.fill();
   ctx.strokeStyle = 'rgba(30,20,14,0.3)';
@@ -1320,8 +1554,34 @@ function drawCharacter(
   ctx.stroke();
 
   if (opts.isStaff) {
-    ctx.fillStyle = '#FFFDF7';
-    ctx.fillRect(sx - 5.5, baseY - 19 - bob, 11, 11);
+    if (opts.outfit === 'kopitiam') {
+      // Jade green retro collar & apron
+      ctx.fillStyle = '#1D6F5A';
+      ctx.fillRect(sx - 6, baseY - 22 - bob, 12, 3);
+      ctx.fillRect(sx - 5, baseY - 17 - bob, 10, 9);
+    } else if (opts.outfit === 'batik') {
+      // Gold & magenta Batik floral dots
+      ctx.fillStyle = '#FBBF24';
+      ctx.beginPath();
+      ctx.arc(sx - 4, baseY - 18 - bob, 1.5, 0, Math.PI * 2);
+      ctx.arc(sx + 4, baseY - 15 - bob, 1.5, 0, Math.PI * 2);
+      ctx.arc(sx, baseY - 12 - bob, 1.5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#F472B6';
+      ctx.beginPath();
+      ctx.arc(sx + 3.5, baseY - 19 - bob, 1.3, 0, Math.PI * 2);
+      ctx.arc(sx - 3.5, baseY - 12 - bob, 1.3, 0, Math.PI * 2);
+      ctx.fill();
+    } else if (opts.outfit === 'harimau') {
+      // Harimau Malaya bold black stripes
+      ctx.fillStyle = '#18181B';
+      ctx.fillRect(sx - 6, baseY - 22 - bob, 2.5, 14);
+      ctx.fillRect(sx - 1.2, baseY - 22 - bob, 2.5, 14);
+      ctx.fillRect(sx + 3.5, baseY - 22 - bob, 2.5, 14);
+    } else {
+      ctx.fillStyle = '#FFFDF7';
+      ctx.fillRect(sx - 5.5, baseY - 19 - bob, 11, 11);
+    }
   }
 
   ctx.fillStyle = opts.skin;
@@ -1721,6 +1981,11 @@ export function renderGameCanvas(
     day.isNight && !isBlackout
   );
 
+  // 3b. Wall-mounted Festival Decor (Merdeka Jalur Gemilang Bunting / CNY Lanterns)
+  if (state.activeFestival && state.activeFestival !== 'none') {
+    drawFestivalWallDecor(ctx, state.gridSize, state.activeFestival, nowSec, day.isNight && !isBlackout);
+  }
+
   // 4. Checkered Kopitiam Floor Tiles
   for (let ty = 0; ty < state.gridSize; ty++) {
     for (let tx = 0; tx < state.gridSize; tx++) {
@@ -1745,6 +2010,11 @@ export function renderGameCanvas(
     day.isNight || isBlackout,
     shopClosed || buildMode.active
   );
+
+  // 5b. Ground-level Festival Decor (Deepavali Kolam / Ramadan Pelita / CNY Lion Dance)
+  if (state.activeFestival && state.activeFestival !== 'none') {
+    drawFestivalGroundDecor(ctx, state.gridSize, state.activeFestival, nowSec, day.isNight && !isBlackout);
+  }
 
   // 6. Build Mode Ghost Tile Preview
   if (buildMode.active && buildMode.hoverTile && buildMode.selectedDefId) {
@@ -1800,6 +2070,7 @@ export function renderGameCanvas(
           isMoving: s.path.length > 0 || s.state === 'cooking' || s.state === 'cleaning',
           isStaff: true,
           role: s.role,
+          outfit: s.outfit,
           carryingDishId: s.carryingDishId,
           stamina: s.stamina,
           turbo: s.boostTimer > 0 || state.feverTimer > 0,
@@ -1983,6 +2254,309 @@ export function renderGameCanvas(
     }
     ctx.restore();
   }
+}
+
+function drawFestivalWallDecor(
+  ctx: CanvasRenderingContext2D,
+  gridSize: number,
+  festival: FestivalId,
+  nowSec: number,
+  isNight: boolean
+) {
+  const topCorner = tileToIso(0, 0);
+  const leftCorner = tileToIso(0, gridSize);
+  const rightCorner = tileToIso(gridSize, 0);
+  const wallH = 88;
+
+  ctx.save();
+
+  const drawWallString = (
+    x1: number,
+    y1: number,
+    x2: number,
+    y2: number,
+    count: number,
+    drawItem: (x: number, y: number, idx: number) => void
+  ) => {
+    ctx.strokeStyle = 'rgba(60, 35, 18, 0.55)';
+    ctx.lineWidth = 1.4;
+    ctx.beginPath();
+    ctx.moveTo(x1, y1);
+    ctx.lineTo(x2, y2);
+    ctx.stroke();
+    for (let i = 1; i <= count; i++) {
+      const t = i / (count + 1);
+      const px = x1 + (x2 - x1) * t;
+      const py = y1 + (y2 - y1) * t + Math.sin(t * Math.PI) * 5;
+      drawItem(px, py, i);
+    }
+  };
+
+  if (festival === 'merdeka') {
+    const colors = ['#CC0001', '#FFFFFF', '#010066', '#FFCC00'];
+    const drawPennant = (x: number, y: number, idx: number) => {
+      const sway = Math.sin(nowSec * 3.5 + idx) * 1.5;
+      ctx.fillStyle = colors[idx % colors.length];
+      ctx.beginPath();
+      ctx.moveTo(x - 5, y);
+      ctx.lineTo(x + 5, y);
+      ctx.lineTo(x + sway, y + 12);
+      ctx.closePath();
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(0,0,0,0.22)';
+      ctx.lineWidth = 0.7;
+      ctx.stroke();
+    };
+    drawWallString(
+      leftCorner.sx,
+      leftCorner.sy - wallH,
+      topCorner.sx,
+      topCorner.sy - wallH,
+      Math.max(8, gridSize + 2),
+      drawPennant
+    );
+    drawWallString(
+      topCorner.sx,
+      topCorner.sy - wallH,
+      rightCorner.sx,
+      rightCorner.sy - wallH,
+      Math.max(8, gridSize + 2),
+      drawPennant
+    );
+  } else if (festival === 'cny') {
+    const drawLantern = (x: number, y: number, idx: number) => {
+      const sway = Math.sin(nowSec * 2.6 + idx) * 1.5;
+      ctx.save();
+      if (isNight) {
+        ctx.shadowColor = '#EF4444';
+        ctx.shadowBlur = 12;
+      }
+      ctx.fillStyle = '#DC2626';
+      ctx.beginPath();
+      ctx.ellipse(x + sway, y + 7, 6.5, 8, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#FACC15';
+      ctx.fillRect(x + sway - 3.5, y, 7, 2.2);
+      ctx.fillRect(x + sway - 3.5, y + 13.5, 7, 2.2);
+      ctx.strokeStyle = '#FACC15';
+      ctx.lineWidth = 1.2;
+      ctx.beginPath();
+      ctx.moveTo(x + sway, y + 15.5);
+      ctx.lineTo(x + sway, y + 21);
+      ctx.stroke();
+      ctx.restore();
+    };
+    drawWallString(
+      leftCorner.sx,
+      leftCorner.sy - wallH,
+      topCorner.sx,
+      topCorner.sy - wallH,
+      5,
+      drawLantern
+    );
+    drawWallString(
+      topCorner.sx,
+      topCorner.sy - wallH,
+      rightCorner.sx,
+      rightCorner.sy - wallH,
+      5,
+      drawLantern
+    );
+  } else if (festival === 'ramadan') {
+    const drawKetupat = (x: number, y: number, idx: number) => {
+      const sway = Math.sin(nowSec * 2.4 + idx) * 1.3;
+      ctx.fillStyle = idx % 2 === 0 ? '#16A34A' : '#EAB308';
+      ctx.beginPath();
+      ctx.moveTo(x + sway, y + 1);
+      ctx.lineTo(x + sway + 6, y + 8);
+      ctx.lineTo(x + sway, y + 15);
+      ctx.lineTo(x + sway - 6, y + 8);
+      ctx.closePath();
+      ctx.fill();
+      ctx.strokeStyle = '#FEF08A';
+      ctx.lineWidth = 0.8;
+      ctx.stroke();
+    };
+    drawWallString(
+      leftCorner.sx,
+      leftCorner.sy - wallH,
+      topCorner.sx,
+      topCorner.sy - wallH,
+      6,
+      drawKetupat
+    );
+    drawWallString(
+      topCorner.sx,
+      topCorner.sy - wallH,
+      rightCorner.sx,
+      rightCorner.sy - wallH,
+      6,
+      drawKetupat
+    );
+  } else if (festival === 'deepavali') {
+    const drawMarigold = (x: number, y: number, idx: number) => {
+      ctx.fillStyle = idx % 2 === 0 ? '#F97316' : '#FACC15';
+      ctx.beginPath();
+      ctx.arc(x, y + 4, 4.5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#15803D';
+      ctx.beginPath();
+      ctx.arc(x, y + 9, 2.2, 0, Math.PI * 2);
+      ctx.fill();
+    };
+    drawWallString(
+      leftCorner.sx,
+      leftCorner.sy - wallH,
+      topCorner.sx,
+      topCorner.sy - wallH,
+      8,
+      drawMarigold
+    );
+    drawWallString(
+      topCorner.sx,
+      topCorner.sy - wallH,
+      rightCorner.sx,
+      rightCorner.sy - wallH,
+      8,
+      drawMarigold
+    );
+  }
+
+  ctx.restore();
+}
+
+function drawFestivalGroundDecor(
+  ctx: CanvasRenderingContext2D,
+  gridSize: number,
+  festival: FestivalId,
+  nowSec: number,
+  isNight: boolean
+) {
+  ctx.save();
+
+  if (festival === 'ramadan') {
+    // Glowing bamboo Pelita oil lamps along the Kaki Lima curb!
+    for (let tx = 0; tx < gridSize; tx += 2) {
+      const p = tileToIso(tx + 0.5, gridSize + 0.88);
+      const sx = p.sx;
+      const sy = p.sy + TILE_H / 2;
+      // Bamboo stake
+      ctx.strokeStyle = '#713F12';
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.moveTo(sx, sy);
+      ctx.lineTo(sx, sy - 20);
+      ctx.stroke();
+      // Oil cup
+      ctx.fillStyle = '#B45309';
+      ctx.fillRect(sx - 4.5, sy - 23, 9, 5);
+      // Flickering flame + warm glow
+      const flick = Math.sin(nowSec * 14 + tx * 2) * 1.4;
+      const grad = ctx.createRadialGradient(sx, sy - 27, 1, sx, sy - 27, isNight ? 24 : 14);
+      grad.addColorStop(0, 'rgba(255, 224, 102, 0.9)');
+      grad.addColorStop(1, 'rgba(255, 140, 26, 0)');
+      ctx.fillStyle = grad;
+      ctx.beginPath();
+      ctx.arc(sx, sy - 27, isNight ? 24 : 14, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#FACC15';
+      ctx.beginPath();
+      ctx.ellipse(sx, sy - 26 - flick * 0.4, 2.8, 5, 0, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  } else if (festival === 'deepavali') {
+    // Vibrant geometric Kolam mandala right in front of the entrance!
+    const ent = getEntranceTile(gridSize);
+    const p = tileToIso(ent.tx, gridSize + 0.12);
+    const cx = p.sx;
+    const cy = p.sy + TILE_H / 2;
+    const rings = [
+      { rx: 24, ry: 12, color: '#EC4899' },
+      { rx: 18, ry: 9, color: '#FACC15' },
+      { rx: 12, ry: 6, color: '#06B6D4' },
+      { rx: 6, ry: 3, color: '#F97316' },
+    ];
+    for (const r of rings) {
+      ctx.fillStyle = r.color;
+      ctx.beginPath();
+      ctx.ellipse(cx, cy, r.rx, r.ry, 0, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    // White rice-flour petals
+    ctx.fillStyle = '#FFFDF7';
+    for (let i = 0; i < 8; i++) {
+      const ang = (i / 8) * Math.PI * 2 + nowSec * 0.15;
+      ctx.beginPath();
+      ctx.arc(cx + Math.cos(ang) * 20, cy + Math.sin(ang) * 10, 2.2, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    // 2 glowing clay diyas flanking the Kolam
+    for (const dx of [-28, 28]) {
+      ctx.fillStyle = '#B45309';
+      ctx.beginPath();
+      ctx.ellipse(cx + dx, cy + 2, 5, 2.8, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#FEF08A';
+      ctx.beginPath();
+      ctx.arc(cx + dx, cy - 2, 2.4 + Math.sin(nowSec * 12 + dx) * 0.5, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  } else if (festival === 'cny') {
+    // Animated red & gold Lion Dance bouncing joyfully on the Kaki Lima!
+    const lionTx = Math.max(0.8, Math.min(gridSize - 2, 1.2)) + Math.sin(nowSec * 0.9) * 0.7;
+    const p = tileToIso(lionTx, gridSize + 0.35);
+    const sx = p.sx;
+    const baseY = p.sy + TILE_H / 2;
+    const bounce = Math.abs(Math.sin(nowSec * 6.5)) * 7;
+
+    // Shadow
+    ctx.fillStyle = 'rgba(30, 15, 10, 0.28)';
+    ctx.beginPath();
+    ctx.ellipse(sx, baseY + 2, 18, 8, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Flowing red-gold body cape
+    ctx.fillStyle = '#DC2626';
+    ctx.beginPath();
+    ctx.ellipse(sx - 10, baseY - 11 - bounce * 0.6, 13, 8, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = '#FACC15';
+    ctx.lineWidth = 2;
+    ctx.stroke();
+
+    // Big expressive Lion Head
+    ctx.fillStyle = '#EF4444';
+    ctx.beginPath();
+    ctx.arc(sx + 6, baseY - 19 - bounce, 11, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = '#FACC15';
+    ctx.lineWidth = 2.2;
+    ctx.stroke();
+
+    // White fluffy mane trim & horn
+    ctx.fillStyle = '#FFFBEB';
+    ctx.beginPath();
+    ctx.arc(sx + 6, baseY - 12 - bounce, 7.5, 0, Math.PI);
+    ctx.fill();
+    ctx.fillStyle = '#FACC15';
+    ctx.beginPath();
+    ctx.arc(sx + 6, baseY - 29 - bounce, 3, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Big blinking lion eyes
+    ctx.fillStyle = '#FFFFFF';
+    ctx.beginPath();
+    ctx.arc(sx + 2.5, baseY - 20 - bounce, 3.2, 0, Math.PI * 2);
+    ctx.arc(sx + 9.5, baseY - 20 - bounce, 3.2, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#18181B';
+    ctx.beginPath();
+    ctx.arc(sx + 3, baseY - 20 - bounce, 1.5, 0, Math.PI * 2);
+    ctx.arc(sx + 10, baseY - 20 - bounce, 1.5, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  ctx.restore();
 }
 
 export function hitTestCanvas(

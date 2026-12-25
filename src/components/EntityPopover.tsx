@@ -1,4 +1,4 @@
-import { Move, RotateCw, Trash2, X } from 'lucide-react';
+import { Move, Package, RotateCw, Trash2, X } from 'lucide-react';
 import { DISH_MAP, FURNITURE_MAP } from '../game/data';
 import { isStove, isTable } from '../game/pathfinding';
 import type { GameState, SelectedEntity, StaffRole } from '../game/types';
@@ -11,6 +11,7 @@ interface EntityPopoverProps {
   onChangeRole: (uid: string, role: StaffRole) => void;
   onStartMoveFurniture: (uid: string) => void;
   onRotateFurniture: (uid: string) => void;
+  onStoreFurniture: (uid: string) => void;
   onSellFurniture: (uid: string) => void;
   onWokBoost: (uid: string) => void;
   onManualClean: (uid: string) => void;
@@ -27,6 +28,7 @@ export function EntityPopover({
   onChangeRole,
   onStartMoveFurniture,
   onRotateFurniture,
+  onStoreFurniture,
   onSellFurniture,
   onWokBoost,
   onManualClean,
@@ -112,7 +114,7 @@ export function EntityPopover({
       <div className="entity-popover" id="entity-popover">
         <div className="entity-info">
           <strong>
-            {staff.name} ({staff.role.toUpperCase()})
+            {staff.name} · Lv.{staff.level ?? 1} ({staff.role.toUpperCase()})
           </strong>
           <span>
             Stamina: {Math.round(staff.stamina)}%{' '}
@@ -216,6 +218,14 @@ export function EntityPopover({
         </button>
         <button className="btn btn-ghost btn-sm" onClick={() => onRotateFurniture(furn.uid)}>
           <RotateCw size={13} /> Rotate
+        </button>
+        <button
+          id="btn-store-furniture"
+          className="btn btn-ghost btn-sm"
+          onClick={() => onStoreFurniture(furn.uid)}
+          title="Put in Storeroom for FREE — re-place anytime from Storage tab!"
+        >
+          <Package size={13} /> Store
         </button>
         <button className="btn btn-danger btn-sm" onClick={() => onSellFurniture(furn.uid)}>
           <Trash2 size={13} /> Sell (RM {refund})

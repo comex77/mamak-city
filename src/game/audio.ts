@@ -311,6 +311,74 @@ class SoundEngine {
     osc.start(now);
     osc.stop(now + 0.32);
   }
+
+  private musicInterval: number | null = null;
+  private musicStep = 0;
+
+  public setMusicEnabled(enabled: boolean) {
+    if (typeof window === 'undefined') return;
+    if (!enabled) {
+      if (this.musicInterval !== null) {
+        window.clearInterval(this.musicInterval);
+        this.musicInterval = null;
+      }
+      return;
+    }
+    if (this.musicInterval !== null) return;
+
+    // Gentle warm Kopitiam lo-fi pentatonic Rhodes chords & melody
+    const chords = [
+      [261.63, 329.63, 392.0, 493.88], // Cmaj7
+      [220.0, 261.63, 329.63, 392.0], // Am7
+      [174.61, 220.0, 261.63, 329.63], // Fmaj7
+      [196.0, 246.94, 293.66, 392.0], // G6
+    ];
+    const melody = [523.25, 587.33, 659.25, 783.99, 659.25, 587.33, 523.25, 440.0];
+
+    const playBar = () => {
+      if (this.muted) return;
+      const ctx = this.ensureContext();
+      if (!ctx) return;
+      const now = ctx.currentTime;
+      const chord = chords[this.musicStep % chords.length];
+      chord.forEach((f) => {
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        const filter = ctx.createBiquadFilter();
+        filter.type = 'lowpass';
+        filter.frequency.value = 900;
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(f, now);
+        gain.gain.setValueAtTime(0.0005, now);
+        gain.gain.linearRampToValueAtTime(0.018, now + 0.15);
+        gain.gain.exponentialRampToValueAtTime(0.0005, now + 1.55);
+        osc.connect(filter);
+        filter.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(now);
+        osc.stop(now + 1.6);
+      });
+
+      // Soft plucked melody note
+      const note = melody[this.musicStep % melody.length];
+      const mOsc = ctx.createOscillator();
+      const mGain = ctx.createGain();
+      mOsc.type = 'triangle';
+      mOsc.frequency.setValueAtTime(note, now + 0.45);
+      mGain.gain.setValueAtTime(0.0005, now + 0.45);
+      mGain.gain.linearRampToValueAtTime(0.022, now + 0.49);
+      mGain.gain.exponentialRampToValueAtTime(0.0005, now + 1.15);
+      mOsc.connect(mGain);
+      mGain.connect(ctx.destination);
+      mOsc.start(now + 0.45);
+      mOsc.stop(now + 1.2);
+
+      this.musicStep += 1;
+    };
+
+    playBar();
+    this.musicInterval = window.setInterval(playBar, 1650);
+  }
 }
 
 export const sound = new SoundEngine();

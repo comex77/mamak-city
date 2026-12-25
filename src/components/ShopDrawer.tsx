@@ -1,6 +1,6 @@
 import { RotateCw, X } from 'lucide-react';
 import { useState } from 'react';
-import { EXPANSION_TIERS, FLOOR_THEMES, FURNITURE } from '../game/data';
+import { EXPANSION_TIERS, FLOOR_THEMES, FURNITURE, FURNITURE_MAP } from '../game/data';
 import type { BuildModeState, FloorThemeId, FurnitureCategory, GameState } from '../game/types';
 
 interface ShopDrawerProps {
@@ -15,13 +15,14 @@ interface ShopDrawerProps {
   onUnlockCanopy: () => void;
 }
 
-type BuildTab = FurnitureCategory | 'floor' | 'expand';
+type BuildTab = FurnitureCategory | 'storage' | 'floor' | 'expand';
 
 const TABS: Array<{ id: BuildTab; label: string }> = [
   { id: 'kitchen', label: '🔥 Kitchen' },
   { id: 'dining', label: '🪑 Dining' },
   { id: 'utility', label: '🚻 Utility' },
   { id: 'decor', label: '🏮 Decor' },
+  { id: 'storage', label: '📦 Storage' },
   { id: 'floor', label: '🧱 Tiles' },
   { id: 'expand', label: '📐 Expand & Kaki Lima' },
 ];
@@ -40,6 +41,8 @@ export function ShopDrawer({
   const [tab, setTab] = useState<BuildTab>('decor');
 
   const items = FURNITURE.filter((f) => f.category === tab);
+  const invEntries = Object.entries(state.inventory ?? {}).filter(([, qty]) => qty > 0);
+  const totalStored = invEntries.reduce((sum, [, qty]) => sum + qty, 0);
 
   return (
     <section className="build-drawer" id="build-drawer" aria-label="Build and decorate shop">
@@ -52,7 +55,7 @@ export function ShopDrawer({
               className={`tab-pill ${tab === t.id ? 'active' : ''}`}
               onClick={() => setTab(t.id)}
             >
-              {t.label}
+              {t.id === 'storage' ? `📦 Storage (${totalStored})` : t.label}
             </button>
           ))}
         </div>
@@ -202,11 +205,46 @@ export function ShopDrawer({
             );
           })}
         </div>
+      ) : tab === 'storage' ? (
+        <div className="build-items-row">
+          {invEntries.length === 0 ? (
+            <div style={{ padding: '14px 12px', fontSize: 13, color: '#6c5343', fontWeight: 600 }}>
+              📦 Your Storeroom is empty! Tap any placed furniture in your shop and press{' '}
+              <strong>Store</strong> to keep it here for free instead of selling it.
+            </div>
+          ) : (
+            invEntries.map(([defId, qty]) => {
+              const item = FURNITURE_MAP[defId];
+              if (!item) return null;
+              const selected = buildMode.selectedDefId === item.id && !buildMode.movingUid;
+              return (
+                <button
+                  key={item.id}
+                  id={`storage-item-${item.id}`}
+                  className={`build-card ${selected ? 'selected' : ''}`}
+                  onClick={() => onSelectDef(selected ? null : item.id)}
+                >
+                  <div className="build-card-top">
+                    <div className="build-card-title">{item.name}</div>
+                  </div>
+                  <div className="build-card-sub">{item.malaySub}</div>
+                  <div className="build-card-foot">
+                    <span className="price-tag" style={{ color: '#15803d' }}>
+                      FREE (×{qty})
+                    </span>
+                    <span className="pop-tag">Stored</span>
+                  </div>
+                </button>
+              );
+            })
+          )}
+        </div>
       ) : (
         <div className="build-items-row">
           {items.map((item) => {
-            const locked = state.level < item.unlockLevel;
-            const cantAfford = state.rm < item.cost;
+            const storedQty = state.inventory?.[item.id] ?? 0;
+            const locked = state.level < item.unlockLevel && storedQty === 0;
+            const cantAfford = storedQty === 0 && state.rm < item.cost;
             const selected = buildMode.selectedDefId === item.id && !buildMode.movingUid;
             return (
               <button
@@ -224,9 +262,20 @@ export function ShopDrawer({
                 <div className="build-card-foot">
                   <span
                     className="price-tag"
-                    style={{ color: cantAfford && !locked ? '#c23b2b' : '#9e5a10' }}
+                    style={{
+                      color:
+                        storedQty > 0
+                          ? '#15803d'
+                          : cantAfford && !locked
+                            ? '#c23b2b'
+                            : '#9e5a10',
+                    }}
                   >
-                    {locked ? `Lv.${item.unlockLevel}` : `RM ${item.cost}`}
+                    {storedQty > 0
+                      ? `📦 ×${storedQty} FREE`
+                      : locked
+                        ? `Lv.${item.unlockLevel}`
+                        : `RM ${item.cost}`}
                   </span>
                   {item.badge ? (
                     <span className="pop-tag">{item.badge}</span>

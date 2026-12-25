@@ -145,7 +145,7 @@ export function getAdjacentTable(
   furniture: PlacedFurniture[]
 ): PlacedFurniture | null {
   for (const item of furniture) {
-    if (item.defId === 'plastic_table' || item.defId === 'marble_table') {
+    if (isTable(item.defId)) {
       const dist = Math.abs(item.tx - chair.tx) + Math.abs(item.ty - chair.ty);
       if (dist === 1) return item;
     }
@@ -154,26 +154,32 @@ export function getAdjacentTable(
 }
 
 export function isChair(defId: string): boolean {
-  return defId === 'plastic_chair' || defId === 'kopitiam_chair';
+  return defId === 'plastic_chair' || defId === 'kopitiam_chair' || defId === 'rattan_chair';
 }
 
 export function isTable(defId: string): boolean {
-  return defId === 'plastic_table' || defId === 'marble_table';
+  return defId === 'plastic_table' || defId === 'marble_table' || defId === 'vip_table';
 }
 
 export function isStove(defId: string): boolean {
-  return defId === 'wok_stove' || defId === 'roti_griddle' || defId === 'teh_station';
+  return (
+    defId === 'wok_stove' ||
+    defId === 'roti_griddle' ||
+    defId === 'teh_station' ||
+    defId === 'satay_grill' ||
+    defId === 'tandoori_oven'
+  );
 }
 
 export function isAllowedOnKakiLima(defId: string): boolean {
   return (
-    defId === 'plastic_table' ||
-    defId === 'marble_table' ||
-    defId === 'plastic_chair' ||
-    defId === 'kopitiam_chair' ||
+    isTable(defId) ||
+    isChair(defId) ||
     defId === 'stand_fan' ||
     defId === 'bougainvillea' ||
     defId === 'neon_sign' ||
-    defId === 'staff_bench'
+    defId === 'staff_bench' ||
+    defId === 'air_balang' ||
+    defId === 'congkak_corner'
   );
 }

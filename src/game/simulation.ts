@@ -7,6 +7,7 @@ import {
   INGREDIENT_LIST,
   getDishPrice,
   getDishXp,
+  staffXpRequired,
   xpRequiredForLevel,
 } from './data';
 import {
@@ -158,6 +159,22 @@ export function grantXp(state: GameState, amount: number) {
   }
 }
 
+function grantStaffXp(state: GameState, s: StaffMember, amount: number) {
+  if (s.level >= 5) return;
+  s.xp = (s.xp ?? 0) + amount;
+  const req = staffXpRequired(s.level);
+  if (s.xp >= req) {
+    s.xp -= req;
+    s.level += 1;
+    s.speedBonus = Math.round((s.speedBonus + 0.08) * 100) / 100;
+    s.bubbleText = `Naik pangkat Lv.${s.level}! 🌟`;
+    s.bubbleTimer = 3.2;
+    spawnFloatingText(state, s.x, s.y, `⭐ ${s.name} LV.${s.level}!`, '#FFE066', 1.15);
+    spawnParticles(state, s.x, s.y, 'sparkle', 10);
+    sound.playOrderPop();
+  }
+}
+
 export function computeMetrics(state: GameState) {
   let penalty = 0;
   let decorPop = 0;
@@ -181,7 +198,8 @@ export function computeMetrics(state: GameState) {
   const hygieneMod = state.cleanliness < 55 ? -((55 - state.cleanliness) * 0.14) : 1.5;
   const gradeBonus = state.hygieneGrade === 'A' ? 2.0 : state.hygieneGrade === 'C' ? -1.5 : 0;
   const oyenBonus = state.oyenAuraTimer > 0 ? 2.5 : 0;
-  const targetPop = Math.max(3, Math.min(50, basePop + hygieneMod + gradeBonus + oyenBonus));
+  const festivalPop = state.activeFestival === 'merdeka' ? 2.5 : state.activeFestival !== 'none' ? 1.0 : 0;
+  const targetPop = Math.max(3, Math.min(50, basePop + hygieneMod + gradeBonus + oyenBonus + festivalPop));
 
   state.popularity += (targetPop - state.popularity) * 0.002;
   state.popularity = Math.max(1.0, Math.min(50.0, state.popularity));
@@ -481,10 +499,23 @@ function updateCustomers(state: GameState, dt: number, blocked: Set<string>) {
         const isOutdoorSeat = seat ? seat.ty >= state.gridSize : false;
         const kakiLimaMult = isOutdoorSeat && day.isNight ? 1.3 : 1.0;
 
-        // DBKL Gred A (+15%), Oyen Purr Aura (+20%) / Adopted Mascot (+10%), Teh Tarik Fever (2x..3x)
+        // DBKL Gred A (+15%), Oyen Purr Aura (+20%) / Adopted Mascot (+10%), Festival bonus, Teh Tarik Fever (2x..3x)
         const gradeMult = state.hygieneGrade === 'A' ? 1.15 : 1.0;
         const oyenMult =
           state.oyenAuraTimer > 0 ? 1.2 : state.oyenAdopted ? 1.1 : 1.0;
+        let festivalMult = 1.0;
+        if (
+          state.activeFestival === 'ramadan' &&
+          (dish?.category === 'main' || dish?.category === 'drink')
+        ) {
+          festivalMult = 1.25;
+        } else if (state.activeFestival === 'cny') {
+          festivalMult = 1.25;
+        } else if (state.activeFestival === 'merdeka') {
+          festivalMult = 1.2;
+        } else if (state.activeFestival === 'deepavali') {
+          xpGain = Math.round(xpGain * 1.25);
+        }
         const feverMult = state.feverTimer > 0 ? state.feverMultiplier : 1.0;
 
         earnings = Math.max(
@@ -499,6 +530,7 @@ function updateCustomers(state: GameState, dt: number, blocked: Set<string>) {
               kakiLimaMult *
               gradeMult *
               oyenMult *
+              festivalMult *
               feverMult
           )
         );
@@ -822,6 +854,7 @@ function updateStaff(state: GameState, dt: number, blocked: Set<string>) {
           stove.cookingOrderId = null;
           s.targetUid = null;
           s.state = 'idle';
+          grantStaffXp(state, s, 4);
           spawnParticles(state, stove.tx, stove.ty, 'steam', 3);
         }
       }
@@ -937,6 +970,7 @@ function updateStaff(state: GameState, dt: number, blocked: Set<string>) {
           s.carryingForCustomerId = null;
           s.targetUid = null;
           s.state = 'idle';
+          grantStaffXp(state, s, 4);
           spawnParticles(state, table.tx, table.ty, 'heart', 3);
         }
       } else if (s.state === 'walking_to_clean' || s.state === 'cleaning') {
@@ -1002,6 +1036,7 @@ function handleCleaningStep(state: GameState, s: StaffMember, dt: number, moveSp
       target.reservedBy = null;
       s.targetUid = null;
       s.state = 'idle';
+      grantStaffXp(state, s, 5);
       spawnParticles(state, target.tx, target.ty, 'sparkle', 6);
       sound.playClean();
     }
@@ -1537,6 +1572,39 @@ export function stepSimulation(state: GameState, rawDt: number) {
   updateBlackout(state, dt);
   updateInspector(state, dt, blocked);
   updateVehicles(state, dt);
+
+  // Auto-Milo Dispenser: passive stamina recharge for all staff
+  const miloDispensers = state.furniture.filter((f) => f.defId === 'milo_dispenser').length;
+  if (miloDispensers > 0) {
+    const recharge = miloDispensers * 3.8 * dt;
+    for (const st of state.staff) {
+      st.stamina = Math.min(100, st.stamina + recharge);
+    }
+  }
+
+  // Robot Mop Express: automatically cleans 1 dirty table or toilet every 6s (faster with multiple)
+  const robotMops = state.furniture.filter((f) => f.defId === 'robot_mop').length;
+  if (robotMops > 0) {
+    state.autoMopTimer = (state.autoMopTimer ?? 6) - dt * robotMops;
+    if (state.autoMopTimer <= 0) {
+      const dirtyTarget =
+        state.furniture.find((f) => isTable(f.defId) && f.dirty && !f.reservedBy) ??
+        state.furniture.find(
+          (f) => f.defId === 'toilet' && (f.dirtLevel ?? 0) >= 20 && !f.occupiedBy && !f.reservedBy
+        );
+      if (dirtyTarget) {
+        dirtyTarget.dirty = false;
+        dirtyTarget.dirtLevel = 0;
+        spawnParticles(state, dirtyTarget.tx, dirtyTarget.ty, 'sparkle', 8);
+        spawnFloatingText(state, dirtyTarget.tx, dirtyTarget.ty, '🤖 Mop Express!', '#00D2D3', 0.95);
+        sound.playClean();
+        state.autoMopTimer = 6;
+      } else {
+        state.autoMopTimer = 2;
+      }
+    }
+  }
+
   computeMetrics(state);
 
   // Update floating texts

@@ -1,11 +1,13 @@
 import { Home, RotateCcw, Save, X } from 'lucide-react';
 import { useState } from 'react';
-import type { GameState } from '../game/types';
+import { FESTIVALS } from '../game/data';
+import type { FestivalId, GameState } from '../game/types';
 
 interface SettingsModalProps {
   state: GameState;
   onClose: () => void;
   onRenameShop: (name: string) => void;
+  onSelectFestival: (festivalId: FestivalId) => void;
   onManualSave: () => void;
   onOpenStartScreen: () => void;
   onResetGame: () => void;
@@ -15,6 +17,7 @@ export function SettingsModal({
   state,
   onClose,
   onRenameShop,
+  onSelectFestival,
   onManualSave,
   onOpenStartScreen,
   onResetGame,
@@ -24,14 +27,47 @@ export function SettingsModal({
 
   return (
     <div className="modal-backdrop" onClick={onClose}>
-      <div className="modal-panel" style={{ maxWidth: 480 }} onClick={(e) => e.stopPropagation()}>
+      <div className="modal-panel" id="modal-settings" style={{ maxWidth: 520 }} onClick={(e) => e.stopPropagation()}>
         <div className="modal-header">
-          <h2>⚙️ Shop Settings &amp; Save</h2>
+          <h2>⚙️ Settings, Festivals &amp; Save</h2>
           <button className="modal-close" onClick={onClose} aria-label="Close settings">
             <X size={18} />
           </button>
         </div>
         <div className="modal-body">
+          <div className="item-card">
+            <div className="item-name">🏮 Malaysian Festival Mode</div>
+            <div style={{ fontSize: 12, color: '#6c5343' }}>
+              Switch seasonal decorations &amp; special Malaysian bonuses anytime!
+            </div>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(140px, 1fr))', gap: 6 }}>
+              {FESTIVALS.map((f) => {
+                const active = (state.activeFestival ?? 'none') === f.id;
+                return (
+                  <button
+                    key={f.id}
+                    id={`btn-festival-${f.id}`}
+                    className={`btn btn-sm ${active ? 'btn-warm' : 'btn-ghost'}`}
+                    style={{
+                      flexDirection: 'column',
+                      alignItems: 'flex-start',
+                      textAlign: 'left',
+                      padding: '8px 10px',
+                      gap: 2,
+                      borderColor: active ? f.accent : undefined,
+                    }}
+                    onClick={() => onSelectFestival(f.id)}
+                  >
+                    <span style={{ fontWeight: 800 }}>
+                      {f.emoji} {f.name}
+                    </span>
+                    <span style={{ fontSize: 10.5, opacity: 0.85, fontWeight: 600 }}>{f.bonusText}</span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
           <div className="item-card">
             <label htmlFor="shop-name-input" className="item-name">
               Signboard Name (Papan Tanda)

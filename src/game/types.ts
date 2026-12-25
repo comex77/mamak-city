@@ -91,6 +91,10 @@ export interface StaffCandidate {
   quote: string;
 }
 
+export type FestivalId = 'none' | 'ramadan' | 'cny' | 'deepavali' | 'merdeka';
+
+export type StaffOutfitId = 'classic' | 'batik' | 'harimau' | 'kopitiam';
+
 export interface StaffMember {
   uid: string;
   candidateId: string;
@@ -100,6 +104,9 @@ export interface StaffMember {
   hairColor: string;
   shirtColor: string;
   speedBonus: number;
+  level: number; // 1..5
+  xp: number;
+  outfit: StaffOutfitId;
   x: number; // continuous tile coords
   y: number;
   tx: number;
@@ -383,6 +390,11 @@ export interface GameState {
   nextBuskerIn: number;
   blackout: BlackoutState | null;
   nextBlackoutIn: number;
+  // v4 Endgame, Festivals & Storeroom QoL
+  activeFestival: FestivalId;
+  inventory: Record<string, number>; // defId -> count stored
+  musicOn: boolean;
+  autoMopTimer: number;
   activeMenu: Record<DishCategory, string>;
   unlockedDishes: string[];
   dishLevels: Record<string, number>; // dishId -> 1..10
