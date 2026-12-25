@@ -60,18 +60,53 @@ export function StartScreen({
   const [shopName, setShopName] = useState('Restoran Mamak City');
   const [selectedPreset, setSelectedPreset] = useState<StarterPresetId>('classic_kopitiam');
 
+  const displayBannerName = (showNewSetup ? shopName : savedState.shopName).trim() || 'Restoran Mamak City';
+
   return (
     <section className="start-overlay" id="start-screen" aria-label="Mamak City Startup Page">
       <div className="start-card">
-        {/* Authentic Malaysian Mamak Signboard Hero */}
-        <div className="start-signboard">
-          <div className="start-signboard-inner">
-            <span className="start-sign-kicker">★ SELAMAT DATANG KE ★</span>
-            <h1 className="start-sign-title">MAMAK CITY</h1>
-            <p className="start-sign-sub">
-              Malaysian Kopitiam &amp; Mamak Restaurant Sim · 24 JAM
-            </p>
+        {/* Realistic Malaysian Mamak Shoplot Lightbox Banner */}
+        <div className="mamak-lightbox-housing">
+          <div className="mamak-lightbox" id="mamak-real-banner">
+            <span className="lightbox-screw screw-tl" aria-hidden="true" />
+            <span className="lightbox-screw screw-tr" aria-hidden="true" />
+            <span className="lightbox-screw screw-bl" aria-hidden="true" />
+            <span className="lightbox-screw screw-br" aria-hidden="true" />
+
+            <div className="lightbox-top-bar">
+              <div className="lightbox-halal-group">
+                <span className="lightbox-halal-seal">☪ HALAL</span>
+                <span className="lightbox-meta-tag">NO. 1, JALAN MAKAN · KL</span>
+              </div>
+              <div className="lightbox-right-group">
+                <span className="lightbox-astro-tag">📺 LIVE BOLA · FREE WIFI</span>
+                <span className="lightbox-24h-badge">BUKA 24 JAM</span>
+              </div>
+            </div>
+
+            <div className="lightbox-main-face">
+              <span className="lightbox-prefix">RESTORAN NASI KANDAR &amp; KOPITIAM</span>
+              <div className="lightbox-title-row">
+                <h1 className="lightbox-shop-title">{displayBannerName.toUpperCase()}</h1>
+                <span className="lightbox-sdn-bhd">(M) SDN. BHD.</span>
+              </div>
+            </div>
+
+            <div className="lightbox-menu-strip">
+              <span>NASI KANDAR</span>
+              <i>•</i>
+              <span>ROTI CANAI</span>
+              <i>•</i>
+              <span>TEH TARIK KAW</span>
+              <i>•</i>
+              <span>MAGGI GORENG</span>
+              <i>•</i>
+              <span>SATAY</span>
+              <i>•</i>
+              <span>CENDOL</span>
+            </div>
           </div>
+          <div className="mamak-awning-trim" aria-hidden="true" />
         </div>
 
         <div className="start-body">

@@ -260,33 +260,54 @@ function drawBackWalls(
     ctx.stroke();
   }
 
-  // Iconic Mamak Signboard on Right Back Wall (glows warmly at Malam / Supper!)
+  // Authentic Malaysian Mamak Lightbox Signboard on Right Back Wall
   ctx.save();
   const signAnchor = tileToIso(gridSize * 0.48, 0);
   ctx.translate(signAnchor.sx, signAnchor.sy - 64);
   ctx.transform(1, 0.5, 0, 1, 0, 0);
-  const bw = Math.min(200, gridSize * 21);
-  const bh = 36;
+  const bw = Math.min(212, gridSize * 22);
+  const bh = 40;
   if (isNight || feverActive) {
-    ctx.shadowColor = feverActive ? '#FFE066' : '#FFB74D';
-    ctx.shadowBlur = isNight ? 18 : 12;
+    ctx.shadowColor = feverActive ? '#FFE066' : '#86EFAC';
+    ctx.shadowBlur = isNight ? 20 : 12;
   }
-  ctx.fillStyle = feverActive ? '#B91C1C' : '#9B2226';
-  drawRoundedRect(ctx, -bw / 2, -bh / 2, bw, bh, 6);
+  // Metallic housing + emerald Mamak lightbox upper face
+  ctx.fillStyle = feverActive ? '#B91C1C' : '#0B6637';
+  drawRoundedRect(ctx, -bw / 2, -bh / 2, bw, bh, 5);
   ctx.fill();
-  ctx.strokeStyle = '#F6C453';
-  ctx.lineWidth = 2.5;
+  // Bottom crimson specialty strip
+  ctx.fillStyle = '#B91C1C';
+  ctx.fillRect(-bw / 2 + 2, bh / 2 - 12, bw - 4, 10);
+  // Yellow divider & aluminum outer frame
+  ctx.fillStyle = '#FACC15';
+  ctx.fillRect(-bw / 2 + 2, bh / 2 - 13.5, bw - 4, 1.8);
+  ctx.strokeStyle = '#CBD5E1';
+  ctx.lineWidth = 2.2;
+  drawRoundedRect(ctx, -bw / 2, -bh / 2, bw, bh, 5);
   ctx.stroke();
   ctx.shadowBlur = 0;
 
-  ctx.fillStyle = '#FFE89E';
-  ctx.font = '700 13px "Fredoka", sans-serif';
+  // "24 JAM" corner stamp
+  ctx.fillStyle = '#DC2626';
+  drawRoundedRect(ctx, bw / 2 - 34, -bh / 2 + 3, 30, 10, 2.5);
+  ctx.fill();
+  ctx.strokeStyle = '#FDE047';
+  ctx.lineWidth = 0.9;
+  ctx.stroke();
+  ctx.fillStyle = '#FEF08A';
+  ctx.font = '800 6px "Plus Jakarta Sans", sans-serif';
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
-  ctx.fillText(shopName.toUpperCase(), 0, -4);
-  ctx.fillStyle = '#FFFDF5';
-  ctx.font = '700 8.5px "Plus Jakarta Sans", sans-serif';
-  ctx.fillText('★ KOPITIAM & MAMAK 24 JAM ★', 0, 10);
+  ctx.fillText('24 JAM', bw / 2 - 19, -bh / 2 + 8.5);
+
+  // Main Shop Name
+  ctx.fillStyle = '#FFFFFF';
+  ctx.font = '700 12.5px "Fredoka", sans-serif';
+  ctx.fillText(shopName.toUpperCase(), -8, -4);
+  // Bottom specialty text
+  ctx.fillStyle = '#FEF08A';
+  ctx.font = '800 7px "Plus Jakarta Sans", sans-serif';
+  ctx.fillText('NASI KANDAR · ROTI CANAI · TEH TARIK', 0, bh / 2 - 7);
   ctx.restore();
 
   // Vintage Menu Board on Left Back Wall
