@@ -1,0 +1,810 @@
+import { Compass, Minus, Plus } from 'lucide-react';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { BottomDock } from './components/BottomDock';
+import { EntityPopover } from './components/EntityPopover';
+import { MenuModal } from './components/MenuModal';
+import { OfflineModal } from './components/OfflineModal';
+import { PasarModal } from './components/PasarModal';
+import { QuestsModal } from './components/QuestsModal';
+import { SettingsModal } from './components/SettingsModal';
+import { ShopDrawer } from './components/ShopDrawer';
+import { StaffModal } from './components/StaffModal';
+import { TopHud } from './components/TopHud';
+import { sound } from './game/audio';
+import {
+  DISH_MAP,
+  FURNITURE_MAP,
+  INGREDIENTS,
+  INGREDIENT_LIST,
+  QUESTS,
+  STAFF_CANDIDATES,
+  getDishUpgradeCost,
+} from './game/data';
+import { getEntranceTile, isStove, isTable } from './game/pathfinding';
+import type { CameraState } from './game/renderer';
+import { hitTestCanvas, renderGameCanvas, screenToTile } from './game/renderer';
+import {
+  activateTehTarikFever,
+  boostStaffWithDrink,
+  canPlaceFurnitureAt,
+  collectCrate,
+  grantXp,
+  spawnFloatingText,
+  spawnParticles,
+  stepSimulation,
+  triggerManualClean,
+  triggerWokHeiBoost,
+} from './game/simulation';
+import {
+  createStaffFromCandidate,
+  loadGameState,
+  makeUid,
+  resetSavedGame,
+  saveGameState,
+} from './game/storage';
+import type {
+  ActiveModal,
+  BuildModeState,
+  Direction,
+  DishCategory,
+  FloorThemeId,
+  GameState,
+  IngredientId,
+  OfflineSummary,
+  SelectedEntity,
+  StaffRole,
+} from './game/types';
+
+export function App() {
+  const initialRef = useRef<{ state: GameState; offline: OfflineSummary | null } | null>(null);
+  if (!initialRef.current) {
+    initialRef.current = loadGameState();
+    sound.muted = initialRef.current.state.muted;
+  }
+
+  const stateRef = useRef<GameState>(initialRef.current.state);
+  const [, setUiTick] = useState(0);
+  const forceUi = useCallback(() => setUiTick((n) => n + 1), []);
+
+  const [activeModal, setActiveModal] = useState<ActiveModal>('none');
+  const [offlineSummary, setOfflineSummary] = useState<OfflineSummary | null>(
+    initialRef.current.offline
+  );
+  const [selected, setSelected] = useState<SelectedEntity>(null);
+  const [toast, setToast] = useState<string | null>(null);
+  const toastTimerRef = useRef<number | null>(null);
+
+  const showToast = useCallback((msg: string) => {
+    setToast(msg);
+    if (toastTimerRef.current) window.clearTimeout(toastTimerRef.current);
+    toastTimerRef.current = window.setTimeout(() => setToast(null), 2600);
+  }, []);
+
+  const [buildMode, setBuildMode] = useState<BuildModeState>({
+    active: false,
+    selectedDefId: null,
+    movingUid: null,
+    rotation: 0,
+    hoverTile: null,
+  });
+  const buildModeRef = useRef(buildMode);
+  buildModeRef.current = buildMode;
+
+  const selectedRef = useRef(selected);
+  selectedRef.current = selected;
+
+  const cameraRef = useRef<CameraState>({
+    x: 0,
+    y: 0,
+    zoom: typeof window !== 'undefined' && window.innerWidth < 680 ? 0.78 : 1.05,
+  });
+
+  const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const pointerRef = useRef<{
+    dragging: boolean;
+    moved: boolean;
+    startX: number;
+    startY: number;
+    camStartX: number;
+    camStartY: number;
+  }>({
+    dragging: false,
+    moved: false,
+    startX: 0,
+    startY: 0,
+    camStartX: 0,
+    camStartY: 0,
+  });
+
+  // Main 60fps simulation + canvas render loop
+  useEffect(() => {
+    let rafId = 0;
+    let lastTime = performance.now();
+    let uiAccum = 0;
+
+    const frame = (now: number) => {
+      const dt = Math.min(0.08, (now - lastTime) / 1000);
+      lastTime = now;
+
+      stepSimulation(stateRef.current, dt);
+
+      const canvas = canvasRef.current;
+      if (canvas) {
+        const dpr = Math.min(2, window.devicePixelRatio || 1);
+        const rect = canvas.getBoundingClientRect();
+        const targetW = Math.max(1, Math.floor(rect.width * dpr));
+        const targetH = Math.max(1, Math.floor(rect.height * dpr));
+        if (canvas.width !== targetW || canvas.height !== targetH) {
+          canvas.width = targetW;
+          canvas.height = targetH;
+        }
+        const ctx = canvas.getContext('2d');
+        if (ctx) {
+          ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+          renderGameCanvas(
+            ctx,
+            rect.width,
+            rect.height,
+            stateRef.current,
+            cameraRef.current,
+            buildModeRef.current,
+            selectedRef.current,
+            now
+          );
+        }
+      }
+
+      uiAccum += dt;
+      if (uiAccum >= 0.25) {
+        uiAccum = 0;
+        setUiTick((n) => (n + 1) % 1000000);
+      }
+
+      rafId = requestAnimationFrame(frame);
+    };
+
+    rafId = requestAnimationFrame(frame);
+    return () => cancelAnimationFrame(rafId);
+  }, []);
+
+  // Auto-save every 8 seconds + before unload
+  useEffect(() => {
+    const id = window.setInterval(() => saveGameState(stateRef.current), 8000);
+    const onUnload = () => saveGameState(stateRef.current);
+    window.addEventListener('beforeunload', onUnload);
+    return () => {
+      window.clearInterval(id);
+      window.removeEventListener('beforeunload', onUnload);
+    };
+  }, []);
+
+  // Keyboard shortcuts (R to rotate in build mode, Esc to close)
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return;
+      if (e.key === 'r' || e.key === 'R') {
+        if (buildModeRef.current.active) {
+          setBuildMode((b) => ({ ...b, rotation: ((b.rotation + 1) % 4) as Direction }));
+          sound.playClick();
+        }
+      } else if (e.key === 'Escape') {
+        setBuildMode((b) => ({ ...b, active: false, selectedDefId: null, movingUid: null }));
+        setActiveModal('none');
+        setSelected(null);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, []);
+
+  const handleCanvasPointerDown = (e: React.PointerEvent<HTMLCanvasElement>) => {
+    e.currentTarget.setPointerCapture(e.pointerId);
+    pointerRef.current = {
+      dragging: true,
+      moved: false,
+      startX: e.clientX,
+      startY: e.clientY,
+      camStartX: cameraRef.current.x,
+      camStartY: cameraRef.current.y,
+    };
+  };
+
+  const handleCanvasPointerMove = (e: React.PointerEvent<HTMLCanvasElement>) => {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    const rect = canvas.getBoundingClientRect();
+
+    if (buildModeRef.current.active) {
+      const tile = screenToTile(
+        e.clientX - rect.left,
+        e.clientY - rect.top,
+        rect.width,
+        rect.height,
+        cameraRef.current,
+        stateRef.current.gridSize
+      );
+      setBuildMode((b) => {
+        if (b.hoverTile?.tx === tile.tx && b.hoverTile?.ty === tile.ty) return b;
+        return { ...b, hoverTile: tile };
+      });
+    }
+
+    if (!pointerRef.current.dragging) return;
+    const dx = e.clientX - pointerRef.current.startX;
+    const dy = e.clientY - pointerRef.current.startY;
+    if (Math.hypot(dx, dy) > 6) {
+      pointerRef.current.moved = true;
+      cameraRef.current.x = Math.max(-420, Math.min(420, pointerRef.current.camStartX + dx));
+      cameraRef.current.y = Math.max(-320, Math.min(320, pointerRef.current.camStartY + dy));
+    }
+  };
+
+  const handleCanvasPointerUp = (e: React.PointerEvent<HTMLCanvasElement>) => {
+    const wasMoved = pointerRef.current.moved;
+    pointerRef.current.dragging = false;
+    if (wasMoved) return;
+
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    const rect = canvas.getBoundingClientRect();
+    const cx = e.clientX - rect.left;
+    const cy = e.clientY - rect.top;
+    const state = stateRef.current;
+
+    // BUILD MODE PLACEMENT OR MOVE
+    if (buildModeRef.current.active && buildModeRef.current.selectedDefId) {
+      const tile = screenToTile(
+        cx,
+        cy,
+        rect.width,
+        rect.height,
+        cameraRef.current,
+        state.gridSize
+      );
+      const defId = buildModeRef.current.selectedDefId;
+      const def = FURNITURE_MAP[defId];
+      if (!def) return;
+
+      const check = canPlaceFurnitureAt(
+        state,
+        defId,
+        tile.tx,
+        tile.ty,
+        buildModeRef.current.movingUid
+      );
+      if (!check.ok) {
+        showToast(`Cannot place here: ${check.reason}`);
+        return;
+      }
+
+      if (buildModeRef.current.movingUid) {
+        const existing = state.furniture.find((f) => f.uid === buildModeRef.current.movingUid);
+        if (existing) {
+          existing.tx = tile.tx;
+          existing.ty = tile.ty;
+          existing.rot = buildModeRef.current.rotation;
+          existing.occupiedBy = null;
+          existing.reservedBy = null;
+          spawnParticles(state, tile.tx, tile.ty, 'sparkle', 6);
+          sound.playPlace();
+          showToast(`Moved ${def.name}!`);
+        }
+        setBuildMode((b) => ({ ...b, movingUid: null, selectedDefId: null }));
+        saveGameState(state);
+        forceUi();
+        return;
+      }
+
+      if (state.rm < def.cost) {
+        showToast(`Need RM ${def.cost} to buy ${def.name}!`);
+        return;
+      }
+
+      state.rm -= def.cost;
+      state.stats.furniture_placed += 1;
+      state.furniture.push({
+        uid: makeUid('furn'),
+        defId,
+        tx: tile.tx,
+        ty: tile.ty,
+        rot: buildModeRef.current.rotation,
+        dirty: false,
+        dirtLevel: 0,
+      });
+      spawnFloatingText(state, tile.tx, tile.ty, `+${def.popularity}★ ${def.name}`, '#A7F3A0', 1.0);
+      spawnParticles(state, tile.tx, tile.ty, 'sparkle', 7);
+      sound.playPlace();
+      saveGameState(state);
+      forceUi();
+      return;
+    }
+
+    // NORMAL INTERACTIVE PLAY MODE
+    const hit = hitTestCanvas(cx, cy, rect.width, rect.height, state, cameraRef.current);
+    if (!hit) {
+      setSelected(null);
+      return;
+    }
+
+    if (hit.kind === 'crate') {
+      collectCrate(state, hit.id);
+      forceUi();
+      return;
+    }
+
+    if (hit.kind === 'furniture') {
+      const f = state.furniture.find((item) => item.uid === hit.uid);
+      if (f) {
+        // Immediate satisfying gameplay tap actions first!
+        if (isStove(f.defId) && f.cookingOrderId) {
+          triggerWokHeiBoost(state, f.uid);
+          forceUi();
+          return;
+        }
+        if (
+          (isTable(f.defId) && f.dirty) ||
+          (f.defId === 'toilet' && (f.dirtLevel ?? 0) >= 20 && !f.occupiedBy)
+        ) {
+          triggerManualClean(state, f.uid);
+          forceUi();
+          return;
+        }
+      }
+      sound.playClick();
+      setSelected({ kind: 'furniture', uid: hit.uid });
+      return;
+    }
+
+    if (hit.kind === 'staff') {
+      sound.playClick();
+      setSelected({ kind: 'staff', uid: hit.uid });
+      return;
+    }
+
+    if (hit.kind === 'customer') {
+      sound.playClick();
+      setSelected({ kind: 'customer', uid: hit.uid });
+    }
+  };
+
+  const handleWheel = (e: React.WheelEvent<HTMLCanvasElement>) => {
+    const delta = e.deltaY > 0 ? -0.08 : 0.08;
+    cameraRef.current.zoom = Math.max(0.55, Math.min(1.65, cameraRef.current.zoom + delta));
+  };
+
+  const adjustZoom = (delta: number) => {
+    cameraRef.current.zoom = Math.max(0.55, Math.min(1.65, cameraRef.current.zoom + delta));
+    sound.playClick();
+  };
+
+  const resetCamera = () => {
+    cameraRef.current = {
+      x: 0,
+      y: 0,
+      zoom: window.innerWidth < 680 ? 0.78 : 1.05,
+    };
+    sound.playClick();
+  };
+
+  // UI ACTION HANDLERS
+  const handleSelectDish = (category: DishCategory, dishId: string) => {
+    stateRef.current.activeMenu[category] = dishId;
+    sound.playClick();
+    saveGameState(stateRef.current);
+    showToast(`Now serving ${DISH_MAP[dishId]?.name}!`);
+    forceUi();
+  };
+
+  const handleUnlockDish = (dishId: string) => {
+    const state = stateRef.current;
+    const dish = DISH_MAP[dishId];
+    if (!dish || state.unlockedDishes.includes(dishId)) return;
+    if (state.level < dish.unlockLevel || state.rm < dish.unlockCost) return;
+    state.rm -= dish.unlockCost;
+    state.unlockedDishes.push(dishId);
+    state.activeMenu[dish.category] = dishId;
+    sound.playLevelUp();
+    saveGameState(state);
+    showToast(`Unlocked & added ${dish.name} to Menu! 🎉`);
+    forceUi();
+  };
+
+  const handleUpgradeDish = (dishId: string) => {
+    const state = stateRef.current;
+    const currentLv = state.dishLevels[dishId] ?? 1;
+    if (currentLv >= 10) return;
+    const cost = getDishUpgradeCost(dishId, currentLv);
+    if (state.rm < cost.rm) return;
+    for (const [ingId, qty] of Object.entries(cost.ingredients)) {
+      if ((state.ingredients[ingId as IngredientId] ?? 0) < (qty ?? 0)) return;
+    }
+    state.rm -= cost.rm;
+    for (const [ingId, qty] of Object.entries(cost.ingredients)) {
+      state.ingredients[ingId as IngredientId] -= qty ?? 0;
+    }
+    state.dishLevels[dishId] = currentLv + 1;
+    state.stats.dishes_upgraded += 1;
+    grantXp(state, 18);
+    sound.playLevelUp();
+    saveGameState(state);
+    showToast(`${DISH_MAP[dishId]?.name} upgraded to Lv.${currentLv + 1}! ⭐`);
+    forceUi();
+  };
+
+  const handleChangeRole = (staffUid: string, role: StaffRole) => {
+    const staff = stateRef.current.staff.find((s) => s.uid === staffUid);
+    if (!staff) return;
+    // Clear any reservations held by this staff
+    for (const f of stateRef.current.furniture) {
+      if (f.reservedBy === staff.uid) f.reservedBy = null;
+      if (f.occupiedBy === staff.uid) f.occupiedBy = null;
+    }
+    staff.role = role;
+    staff.state = 'idle';
+    staff.path = [];
+    staff.targetUid = null;
+    staff.carryingDishId = null;
+    staff.carryingForCustomerId = null;
+    staff.bubbleText = `Siap jadi ${role}! 💪`;
+    staff.bubbleTimer = 2.5;
+    sound.playClick();
+    saveGameState(stateRef.current);
+    forceUi();
+  };
+
+  const handleBoostStaff = (staffUid: string, drink: 'kopi' | 'milo') => {
+    if (boostStaffWithDrink(stateRef.current, staffUid, drink)) {
+      saveGameState(stateRef.current);
+      forceUi();
+    } else {
+      showToast('Not enough RM!');
+    }
+  };
+
+  const handleHireStaff = (candidateId: string) => {
+    const state = stateRef.current;
+    const c = STAFF_CANDIDATES.find((cand) => cand.id === candidateId);
+    if (!c || state.rm < c.hireCost || state.level < c.unlockLevel) return;
+    state.rm -= c.hireCost;
+    const ent = getEntranceTile(state.gridSize);
+    const member = createStaffFromCandidate(candidateId, ent.tx, ent.ty);
+    state.staff.push(member);
+    state.stats.staff_hired += 1;
+    sound.playLevelUp();
+    saveGameState(state);
+    showToast(`Welcome to the team, ${c.name}! 🎉`);
+    forceUi();
+  };
+
+  const handleBuyIngredient = (id: IngredientId) => {
+    const state = stateRef.current;
+    const def = INGREDIENTS[id];
+    if (!def || state.rm < def.buyPrice) return;
+    state.rm -= def.buyPrice;
+    state.ingredients[id] = (state.ingredients[id] ?? 0) + 1;
+    sound.playCrate();
+    saveGameState(state);
+    forceUi();
+  };
+
+  const handleBuyMysteryBundle = () => {
+    const state = stateRef.current;
+    if (state.rm < 55) return;
+    state.rm -= 55;
+    const gained: string[] = [];
+    for (let i = 0; i < 4; i++) {
+      const ing = INGREDIENT_LIST[Math.floor(Math.random() * INGREDIENT_LIST.length)];
+      state.ingredients[ing.id] = (state.ingredients[ing.id] ?? 0) + 1;
+      gained.push(ing.emoji);
+    }
+    sound.playCrate();
+    saveGameState(state);
+    showToast(`Pasar Bundle opened: ${gained.join(' ')}!`);
+    forceUi();
+  };
+
+  const handleClaimQuest = (questId: string) => {
+    const state = stateRef.current;
+    if (state.claimedQuests.includes(questId)) return;
+    const q = QUESTS.find((item) => item.id === questId);
+    if (!q || (state.stats[q.metric] ?? 0) < q.target) return;
+
+    state.claimedQuests.push(questId);
+    state.rm += q.rewardRm;
+    state.stats.rm_earned += q.rewardRm;
+    if (q.rewardIngredients) {
+      for (const [ingId, qty] of Object.entries(q.rewardIngredients)) {
+        state.ingredients[ingId as IngredientId] =
+          (state.ingredients[ingId as IngredientId] ?? 0) + (qty ?? 0);
+      }
+    }
+    grantXp(state, q.rewardXp);
+    sound.playLevelUp();
+    saveGameState(state);
+    showToast(`Quest Complete! +RM ${q.rewardRm} & +${q.rewardXp} XP! 🏆`);
+    forceUi();
+  };
+
+  const handleSelectFloorTheme = (themeId: FloorThemeId, cost: number) => {
+    const state = stateRef.current;
+    if (state.floorTheme === themeId) return;
+    if (state.rm < cost) {
+      showToast(`Need RM ${cost} for this tile theme!`);
+      return;
+    }
+    state.rm -= cost;
+    state.floorTheme = themeId;
+    sound.playPlace();
+    saveGameState(state);
+    showToast('Updated Kopitiam floor & wall tiles!');
+    forceUi();
+  };
+
+  const handleExpandShop = (size: number, cost: number) => {
+    const state = stateRef.current;
+    if (state.gridSize >= size || state.rm < cost) return;
+    state.rm -= cost;
+    state.gridSize = size;
+    sound.playLevelUp();
+    saveGameState(state);
+    showToast(`Shop expanded to ${size}×${size} shoplot! 🎉`);
+    forceUi();
+  };
+
+  const handleStartMoveFurniture = (uid: string) => {
+    const f = stateRef.current.furniture.find((item) => item.uid === uid);
+    if (!f) return;
+    setSelected(null);
+    setActiveModal('none');
+    setBuildMode({
+      active: true,
+      selectedDefId: f.defId,
+      movingUid: f.uid,
+      rotation: f.rot,
+      hoverTile: { tx: f.tx, ty: f.ty },
+    });
+    sound.playClick();
+  };
+
+  const handleRotateFurniture = (uid: string) => {
+    const f = stateRef.current.furniture.find((item) => item.uid === uid);
+    if (!f) return;
+    f.rot = ((f.rot + 1) % 4) as Direction;
+    sound.playClick();
+    saveGameState(stateRef.current);
+    forceUi();
+  };
+
+  const handleSellFurniture = (uid: string) => {
+    const state = stateRef.current;
+    const idx = state.furniture.findIndex((item) => item.uid === uid);
+    if (idx === -1) return;
+    const item = state.furniture[idx];
+    const def = FURNITURE_MAP[item.defId];
+    // Prevent selling the very last stove so the shop never stalls
+    if (isStove(item.defId) && state.furniture.filter((f) => isStove(f.defId)).length <= 1) {
+      showToast('Keep at least 1 cooking stove in your kitchen!');
+      return;
+    }
+    const refund = Math.round((def?.cost ?? 20) * 0.6);
+    state.furniture.splice(idx, 1);
+    state.rm += refund;
+    setSelected(null);
+    sound.playCash();
+    saveGameState(state);
+    showToast(`Sold ${def?.name ?? 'item'} for RM ${refund}`);
+    forceUi();
+  };
+
+  const handleClaimOffline = () => {
+    if (!offlineSummary) return;
+    const state = stateRef.current;
+    state.rm += offlineSummary.rmEarned;
+    state.stats.rm_earned += offlineSummary.rmEarned;
+    state.ingredients[offlineSummary.bonusIngredient] =
+      (state.ingredients[offlineSummary.bonusIngredient] ?? 0) + offlineSummary.bonusAmount;
+    grantXp(state, offlineSummary.xpEarned);
+    setOfflineSummary(null);
+    sound.playCash();
+    saveGameState(state);
+    forceUi();
+  };
+
+  const state = stateRef.current;
+
+  return (
+    <main className="game-shell">
+      <canvas
+        ref={canvasRef}
+        id="mamak-canvas"
+        className={`game-canvas ${buildMode.active ? 'build-cursor' : ''}`}
+        onPointerDown={handleCanvasPointerDown}
+        onPointerMove={handleCanvasPointerMove}
+        onPointerUp={handleCanvasPointerUp}
+        onWheel={handleWheel}
+      />
+
+      <TopHud
+        state={state}
+        onActivateFever={() => {
+          if (activateTehTarikFever(state)) {
+            showToast('🧋 TEH TARIK FEVER! 2× RM & Turbo Speed for 22s!');
+            forceUi();
+          } else {
+            showToast('Serve customers & tap Wok Hei to charge Fever to 100%!');
+          }
+        }}
+        onToggleMute={() => {
+          state.muted = !state.muted;
+          sound.muted = state.muted;
+          saveGameState(state);
+          forceUi();
+        }}
+        onToggleSpeed={() => {
+          state.gameSpeed = state.gameSpeed === 1 ? 2 : 1;
+          sound.playClick();
+          forceUi();
+        }}
+        onOpenSettings={() => {
+          sound.playClick();
+          setActiveModal('settings');
+        }}
+      />
+
+      {/* Helpful interactive tip pill */}
+      {!buildMode.active && (
+        <div className="quick-tip-pill">
+          🔥 <strong>Tap stoves</strong> while cooking for Wok Hei! · ✨ <strong>Tap dirty tables</strong> to clean · 📦{' '}
+          <strong>Tap crates</strong> for ingredients!
+        </div>
+      )}
+
+      {/* Camera zoom & re-center */}
+      <div className="camera-controls">
+        <button className="icon-btn" onClick={() => adjustZoom(0.14)} title="Zoom In" aria-label="Zoom In">
+          <Plus size={17} />
+        </button>
+        <button className="icon-btn" onClick={() => adjustZoom(-0.14)} title="Zoom Out" aria-label="Zoom Out">
+          <Minus size={17} />
+        </button>
+        <button className="icon-btn" onClick={resetCamera} title="Center View" aria-label="Center View">
+          <Compass size={17} />
+        </button>
+      </div>
+
+      {/* Contextual inspector popover */}
+      {!buildMode.active && activeModal === 'none' && (
+        <EntityPopover
+          state={state}
+          selected={selected}
+          onDismiss={() => setSelected(null)}
+          onBoostStaff={handleBoostStaff}
+          onChangeRole={handleChangeRole}
+          onStartMoveFurniture={handleStartMoveFurniture}
+          onRotateFurniture={handleRotateFurniture}
+          onSellFurniture={handleSellFurniture}
+          onWokBoost={(uid) => {
+            triggerWokHeiBoost(state, uid);
+            forceUi();
+          }}
+          onManualClean={(uid) => {
+            triggerManualClean(state, uid);
+            forceUi();
+          }}
+        />
+      )}
+
+      {/* Build Mode Drawer OR Bottom Dock */}
+      {buildMode.active ? (
+        <ShopDrawer
+          state={state}
+          buildMode={buildMode}
+          onSelectDef={(defId) => {
+            sound.playClick();
+            setBuildMode((b) => ({ ...b, selectedDefId: defId, movingUid: null }));
+          }}
+          onRotate={() => {
+            sound.playClick();
+            setBuildMode((b) => ({ ...b, rotation: ((b.rotation + 1) % 4) as Direction }));
+          }}
+          onClose={() => {
+            sound.playClick();
+            setBuildMode((b) => ({ ...b, active: false, selectedDefId: null, movingUid: null }));
+          }}
+          onSelectFloorTheme={handleSelectFloorTheme}
+          onExpandShop={handleExpandShop}
+        />
+      ) : (
+        <BottomDock
+          state={state}
+          activeModal={activeModal}
+          buildActive={buildMode.active}
+          onOpenModal={(m) => {
+            sound.playClick();
+            setSelected(null);
+            setActiveModal((prev) => (prev === m ? 'none' : m));
+          }}
+          onToggleBuild={() => {
+            sound.playClick();
+            setActiveModal('none');
+            setSelected(null);
+            setBuildMode((b) => ({ ...b, active: !b.active, selectedDefId: null, movingUid: null }));
+          }}
+        />
+      )}
+
+      {/* Modals */}
+      {activeModal === 'menu' && (
+        <MenuModal
+          state={state}
+          onClose={() => setActiveModal('none')}
+          onSelectDish={handleSelectDish}
+          onUnlockDish={handleUnlockDish}
+          onUpgradeDish={handleUpgradeDish}
+        />
+      )}
+
+      {activeModal === 'staff' && (
+        <StaffModal
+          state={state}
+          onClose={() => setActiveModal('none')}
+          onChangeRole={handleChangeRole}
+          onBoostStaff={handleBoostStaff}
+          onHireStaff={handleHireStaff}
+        />
+      )}
+
+      {activeModal === 'pasar' && (
+        <PasarModal
+          state={state}
+          onClose={() => setActiveModal('none')}
+          onBuyIngredient={handleBuyIngredient}
+          onBuyMysteryBundle={handleBuyMysteryBundle}
+        />
+      )}
+
+      {activeModal === 'quests' && (
+        <QuestsModal
+          state={state}
+          onClose={() => setActiveModal('none')}
+          onClaimQuest={handleClaimQuest}
+        />
+      )}
+
+      {activeModal === 'settings' && (
+        <SettingsModal
+          state={state}
+          onClose={() => setActiveModal('none')}
+          onRenameShop={(name) => {
+            state.shopName = name;
+            saveGameState(state);
+            showToast(`Signboard updated to "${name}"!`);
+            forceUi();
+          }}
+          onManualSave={() => {
+            saveGameState(state);
+            sound.playClick();
+            showToast('Progress saved locally! 💾');
+          }}
+          onResetGame={() => {
+            stateRef.current = resetSavedGame();
+            setActiveModal('none');
+            setSelected(null);
+            showToast('Started a brand new Mamak shop!');
+            forceUi();
+          }}
+        />
+      )}
+
+      {offlineSummary && <OfflineModal summary={offlineSummary} onClaim={handleClaimOffline} />}
+
+      {toast && (
+        <div className="toast-msg" role="status">
+          {toast}
+        </div>
+      )}
+    </main>
+  );
+}
+
+export default App;

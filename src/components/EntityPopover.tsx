@@ -1,0 +1,154 @@
+import { Move, RotateCw, Trash2, X } from 'lucide-react';
+import { DISH_MAP, FURNITURE_MAP } from '../game/data';
+import { isStove, isTable } from '../game/pathfinding';
+import type { GameState, SelectedEntity, StaffRole } from '../game/types';
+
+interface EntityPopoverProps {
+  state: GameState;
+  selected: SelectedEntity;
+  onDismiss: () => void;
+  onBoostStaff: (uid: string, drink: 'kopi' | 'milo') => void;
+  onChangeRole: (uid: string, role: StaffRole) => void;
+  onStartMoveFurniture: (uid: string) => void;
+  onRotateFurniture: (uid: string) => void;
+  onSellFurniture: (uid: string) => void;
+  onWokBoost: (uid: string) => void;
+  onManualClean: (uid: string) => void;
+}
+
+export function EntityPopover({
+  state,
+  selected,
+  onDismiss,
+  onBoostStaff,
+  onChangeRole,
+  onStartMoveFurniture,
+  onRotateFurniture,
+  onSellFurniture,
+  onWokBoost,
+  onManualClean,
+}: EntityPopoverProps) {
+  if (!selected) return null;
+
+  if (selected.kind === 'staff') {
+    const staff = state.staff.find((s) => s.uid === selected.uid);
+    if (!staff) return null;
+    return (
+      <div className="entity-popover" id="entity-popover">
+        <div className="entity-info">
+          <strong>
+            {staff.name} ({staff.role.toUpperCase()})
+          </strong>
+          <span>
+            Stamina: {Math.round(staff.stamina)}%{' '}
+            {staff.boostTimer > 0 ? `· ⚡ Turbo ${Math.ceil(staff.boostTimer)}s` : ''}
+          </span>
+        </div>
+        <div className="entity-actions">
+          <button
+            className="btn btn-ghost btn-sm"
+            disabled={state.rm < 12}
+            onClick={() => onBoostStaff(staff.uid, 'kopi')}
+          >
+            ☕ Kopi O (RM 12)
+          </button>
+          <button
+            className="btn btn-warm btn-sm"
+            disabled={state.rm < 30}
+            onClick={() => onBoostStaff(staff.uid, 'milo')}
+          >
+            ⚡ Milo Turbo (RM 30)
+          </button>
+          <select
+            aria-label="Change staff role"
+            value={staff.role}
+            onChange={(e) => onChangeRole(staff.uid, e.target.value as StaffRole)}
+            style={{
+              padding: '5px 8px',
+              borderRadius: 9,
+              border: '2px solid #ccb596',
+              background: '#fffdf7',
+              fontWeight: 700,
+              fontSize: 12,
+            }}
+          >
+            <option value="chef">👨‍🍳 Chef</option>
+            <option value="waiter">🍽️ Waiter</option>
+            <option value="cleaner">🧹 Cleaner</option>
+          </select>
+          <button className="btn btn-ghost btn-sm" onClick={onDismiss} aria-label="Close">
+            <X size={14} />
+          </button>
+        </div>
+      </div>
+    );
+  }
+
+  if (selected.kind === 'customer') {
+    const cust = state.customers.find((c) => c.uid === selected.uid);
+    if (!cust) return null;
+    const dish = DISH_MAP[cust.dishId];
+    return (
+      <div className="entity-popover" id="entity-popover">
+        <div className="entity-info">
+          <strong>
+            {cust.isVip ? '👑 ' : ''}
+            {cust.name}
+          </strong>
+          <span>
+            Ordered: {dish?.emoji} {dish?.name} · Patience {Math.round(cust.patience)}%
+          </span>
+        </div>
+        <button className="btn btn-ghost btn-sm" onClick={onDismiss} aria-label="Close">
+          <X size={14} />
+        </button>
+      </div>
+    );
+  }
+
+  const furn = state.furniture.find((f) => f.uid === selected.uid);
+  if (!furn) return null;
+  const def = FURNITURE_MAP[furn.defId];
+  if (!def) return null;
+
+  const refund = Math.round(def.cost * 0.6);
+  const canWok = isStove(furn.defId) && Boolean(furn.cookingOrderId);
+  const canClean =
+    (isTable(furn.defId) && Boolean(furn.dirty)) ||
+    (furn.defId === 'toilet' && (furn.dirtLevel ?? 0) >= 20 && !furn.occupiedBy);
+
+  return (
+    <div className="entity-popover" id="entity-popover">
+      <div className="entity-info">
+        <strong>{def.name}</strong>
+        <span>
+          {def.malaySub} · +{def.popularity}★ Pop
+        </span>
+      </div>
+      <div className="entity-actions">
+        {canWok && (
+          <button className="btn btn-warm btn-sm" onClick={() => onWokBoost(furn.uid)}>
+            🔥 Wok Hei Boost!
+          </button>
+        )}
+        {canClean && (
+          <button className="btn btn-primary btn-sm" onClick={() => onManualClean(furn.uid)}>
+            ✨ Clean (+RM 2)
+          </button>
+        )}
+        <button className="btn btn-ghost btn-sm" onClick={() => onStartMoveFurniture(furn.uid)}>
+          <Move size={13} /> Move
+        </button>
+        <button className="btn btn-ghost btn-sm" onClick={() => onRotateFurniture(furn.uid)}>
+          <RotateCw size={13} /> Rotate
+        </button>
+        <button className="btn btn-danger btn-sm" onClick={() => onSellFurniture(furn.uid)}>
+          <Trash2 size={13} /> Sell (RM {refund})
+        </button>
+        <button className="btn btn-ghost btn-sm" onClick={onDismiss} aria-label="Close">
+          <X size={14} />
+        </button>
+      </div>
+    </div>
+  );
+}
