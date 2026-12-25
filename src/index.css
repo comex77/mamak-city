@@ -68,13 +68,21 @@ h3,
   cursor: crosshair;
 }
 
-/* TOP HUD */
-.top-hud {
+/* TOP HUD STACK (prevents event banners from ever overlapping wrapped HUD pills!) */
+.top-hud-stack {
   position: fixed;
   top: 10px;
   left: 10px;
   right: 10px;
   z-index: 20;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  pointer-events: none;
+}
+
+.top-hud {
+  width: 100%;
   display: flex;
   align-items: flex-start;
   justify-content: space-between;
@@ -312,11 +320,8 @@ h3,
 
 /* ACTIVE EVENT BANNER */
 .event-banner {
-  position: fixed;
-  top: 66px;
-  left: 50%;
-  transform: translateX(-50%);
-  z-index: 19;
+  align-self: center;
+  pointer-events: auto;
   display: flex;
   align-items: center;
   gap: 10px;
@@ -326,12 +331,13 @@ h3,
   border: 2px solid var(--gold);
   color: #fff8eb;
   box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
-  max-width: min(92vw, 520px);
-  animation: slideDown 0.28s ease;
+  max-width: min(94vw, 540px);
+  animation: slideDownBanner 0.24s ease;
 }
 
 .event-banner-emoji {
   font-size: 20px;
+  flex-shrink: 0;
 }
 
 .event-banner-text {
@@ -360,6 +366,17 @@ h3,
   border-radius: 99px;
   color: #ffe8a3;
   flex-shrink: 0;
+}
+
+@keyframes slideDownBanner {
+  from {
+    opacity: 0;
+    transform: translateY(-8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
 }
 
 @keyframes slideDown {
@@ -967,36 +984,96 @@ h3,
 
 /* RESPONSIVE MOBILE ADJUSTMENTS */
 @media (max-width: 720px) {
-  .top-hud {
+  .top-hud-stack {
     top: 6px;
     left: 6px;
     right: 6px;
-    gap: 6px;
+    gap: 5px;
+  }
+
+  .top-hud {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 5px;
+  }
+
+  .hud-group {
+    gap: 5px;
+  }
+
+  .hud-controls {
+    justify-content: flex-end;
+    flex-wrap: nowrap;
   }
 
   .hud-brand {
-    padding: 5px 8px;
+    padding: 4px 8px;
+    border-radius: 12px;
+    gap: 7px;
+  }
+
+  .hud-level-badge {
+    width: 30px;
+    height: 30px;
+    border-radius: 9px;
+  }
+
+  .hud-level-badge small {
+    font-size: 7.5px;
+  }
+
+  .hud-level-badge strong {
+    font-size: 13px;
   }
 
   .hud-shop-title {
-    font-size: 12.5px;
+    font-size: 12px;
   }
 
   .xp-track {
-    width: 76px;
+    width: 68px;
+    height: 5px;
   }
 
   .hud-pill {
-    padding: 5px 8px;
-    font-size: 12.5px;
+    padding: 4px 8px;
+    font-size: 11.5px;
+    border-radius: 11px;
+    border-width: 2px;
+    gap: 4px;
   }
 
   .hud-pill .hide-sm {
     display: none;
   }
 
+  .grade-badge {
+    font-size: 9.5px;
+    padding: 1px 5px;
+  }
+
+  .fever-btn {
+    padding: 5px 9px;
+    font-size: 11.5px;
+    border-radius: 11px;
+    border-width: 2px;
+    gap: 5px;
+    flex: 1;
+    justify-content: center;
+  }
+
   .fever-bar-mini {
-    width: 36px;
+    width: 44px;
+    height: 7px;
+  }
+
+  .icon-btn {
+    height: 33px;
+    min-width: 33px;
+    padding: 0 8px;
+    border-radius: 11px;
+    border-width: 2px;
+    font-size: 11.5px;
   }
 
   .quick-tip-pill {
@@ -1011,15 +1088,64 @@ h3,
     grid-template-columns: 1fr;
   }
 
+  .bottom-dock {
+    bottom: 8px;
+    width: calc(100vw - 14px);
+    gap: 5px;
+    padding: 6px;
+    border-radius: 18px;
+    overflow: visible;
+  }
+
   .dock-btn {
-    min-width: 64px;
-    padding: 7px 8px;
-    font-size: 11.5px;
+    min-width: 0;
+    flex: 1;
+    padding: 6px 4px;
+    font-size: 10.5px;
+    border-radius: 12px;
+  }
+
+  .dock-btn-icon {
+    font-size: 17px;
+  }
+
+  .camera-controls {
+    right: 8px;
+    bottom: 100px;
   }
 
   .event-banner {
-    top: 104px;
-    padding: 6px 12px;
+    width: 100%;
+    max-width: 100%;
+    border-radius: 14px;
+    padding: 6px 10px;
+    gap: 8px;
+  }
+
+  .event-banner-emoji {
+    font-size: 17px;
+  }
+
+  .event-banner-text strong {
+    font-size: 12px;
+  }
+
+  .event-banner-text span {
+    font-size: 10px;
+  }
+
+  .event-timer {
+    font-size: 11px;
+    padding: 2px 7px;
+  }
+
+  .toast-msg {
+    top: auto;
+    bottom: 102px;
+    max-width: calc(100vw - 28px);
+    text-align: center;
+    font-size: 12px;
+    padding: 7px 13px;
   }
 }
 

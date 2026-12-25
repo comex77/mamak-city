@@ -33,9 +33,9 @@ export function TopHud({
   const buskerPlaying = Boolean(state.busker && state.busker.musicTimer > 0);
 
   return (
-    <>
+    <div className="top-hud-stack">
       <header className="top-hud">
-        <div className="hud-group">
+        <div className="hud-group hud-stats">
           <div className="hud-brand" id="hud-brand">
             <div className="hud-level-badge" title={`XP: ${state.xp} / ${state.xpToNext}`}>
               <small>LV</small>
@@ -54,7 +54,7 @@ export function TopHud({
           </div>
 
           <div className="hud-pill" id="hud-popularity" title="Shop Popularity Rating (max 50★)">
-            <Star size={16} fill="#f0b429" color="#b0760c" />
+            <Star size={15} fill="#f0b429" color="#b0760c" />
             <span>{state.popularity.toFixed(1)}</span>
             <span className="sub-val hide-sm">/ 50</span>
           </div>
@@ -64,7 +64,7 @@ export function TopHud({
             id="hud-cleanliness"
             title="Hygiene & Cleanliness — tap dirty tables/toilets or hire a Cleaner!"
           >
-            <Sparkles size={15} color={state.cleanliness >= 70 ? '#1f6f5f' : '#c23b2b'} />
+            <Sparkles size={14} color={state.cleanliness >= 70 ? '#1f6f5f' : '#c23b2b'} />
             <span>{Math.round(state.cleanliness)}%</span>
             {state.hygieneGrade !== 'none' && (
               <span className={`grade-badge grade-${state.hygieneGrade}`}>
@@ -104,7 +104,7 @@ export function TopHud({
           )}
         </div>
 
-        <div className="hud-group">
+        <div className="hud-group hud-controls">
           <button
             id="btn-fever"
             className={`fever-btn ${feverReady ? 'ready' : ''} ${feverActive ? 'active' : ''}`}
@@ -114,7 +114,7 @@ export function TopHud({
             <span>🧋</span>
             {feverActive ? (
               <span>
-                {state.feverMultiplier}× FEVER! {Math.ceil(state.feverTimer)}s
+                {state.feverMultiplier}× {Math.ceil(state.feverTimer)}s
               </span>
             ) : feverReady ? (
               <span>PULL FEVER! 🔥</span>
@@ -138,7 +138,7 @@ export function TopHud({
                 : 'Close shop & pause customers while upgrading (Shortcut: P)'
             }
           >
-            {isPaused ? <Play size={15} fill="currentColor" /> : <Pause size={15} />}
+            {isPaused ? <Play size={14} fill="currentColor" /> : <Pause size={14} />}
             <span>{isPaused ? 'TUTUP' : 'BUKA'}</span>
           </button>
 
@@ -148,7 +148,7 @@ export function TopHud({
             onClick={onToggleSpeed}
             title="Toggle Simulation Speed (1× / 2×)"
           >
-            <FastForward size={16} />
+            <FastForward size={15} />
             <span>{state.gameSpeed}×</span>
           </button>
 
@@ -158,7 +158,7 @@ export function TopHud({
             onClick={onToggleMute}
             title={state.muted ? 'Unmute Sound' : 'Mute Sound'}
           >
-            {state.muted ? <VolumeX size={17} /> : <Volume2 size={17} />}
+            {state.muted ? <VolumeX size={16} /> : <Volume2 size={16} />}
           </button>
 
           <button
@@ -167,12 +167,12 @@ export function TopHud({
             onClick={onOpenSettings}
             title="Shop Settings & Save"
           >
-            <Settings size={17} />
+            <Settings size={16} />
           </button>
         </div>
       </header>
 
-      {/* Renovation Auto-Pause OR Manual Closed Banner takes clean priority */}
+      {/* Renovation Auto-Pause OR Manual Closed Banner takes clean priority — flows below HUD with zero overlap! */}
       {isRenovating ? (
         <div
           className="event-banner"
@@ -252,6 +252,6 @@ export function TopHud({
           </div>
         )
       )}
-    </>
+    </div>
   );
 }
