@@ -379,6 +379,263 @@ class SoundEngine {
     playBar();
     this.musicInterval = window.setInterval(playBar, 1650);
   }
+
+  // Authentic Mamak Shop Ambience (chatter murmur, wok sizzle, spatula clank, cup clinks, teh tarik pour)
+  private ambienceInterval: number | null = null;
+  private chatterSource: AudioBufferSourceNode | null = null;
+  private chatterGain: GainNode | null = null;
+
+  public setAmbienceEnabled(enabled: boolean) {
+    if (!enabled || this.muted) {
+      if (this.ambienceInterval !== null) {
+        window.clearInterval(this.ambienceInterval);
+        this.ambienceInterval = null;
+      }
+      if (this.chatterSource) {
+        try {
+          this.chatterSource.stop();
+        } catch {
+          // ignore
+        }
+        this.chatterSource.disconnect();
+        this.chatterSource = null;
+      }
+      if (this.chatterGain) {
+        this.chatterGain.disconnect();
+        this.chatterGain = null;
+      }
+      return;
+    }
+
+    if (this.ambienceInterval !== null) return;
+    const ctx = this.ensureContext();
+    if (!ctx) return;
+
+    // 1. Continuous soft warm kopitiam crowd murmur (bandpass-filtered brown noise)
+    const bufLen = ctx.sampleRate * 3;
+    const buf = ctx.createBuffer(1, bufLen, ctx.sampleRate);
+    const data = buf.getChannelData(0);
+    let last = 0;
+    for (let i = 0; i < bufLen; i++) {
+      const white = Math.random() * 2 - 1;
+      last = (last + 0.03 * white) / 1.03;
+      data[i] = last * 2.2;
+    }
+    const src = ctx.createBufferSource();
+    src.buffer = buf;
+    src.loop = true;
+
+    const band = ctx.createBiquadFilter();
+    band.type = 'bandpass';
+    band.frequency.value = 420;
+    band.Q.value = 0.7;
+
+    const gain = ctx.createGain();
+    gain.gain.value = 0.035;
+
+    src.connect(band);
+    band.connect(gain);
+    gain.connect(ctx.destination);
+    src.start();
+    this.chatterSource = src;
+    this.chatterGain = gain;
+
+    // 2. Periodic authentic Mamak sounds: wok sizzle, metal spatula clank, cup clink, teh tarik pour
+    const playMamakCue = () => {
+      if (this.muted) return;
+      const c = this.ensureContext();
+      if (!c) return;
+      const now = c.currentTime;
+      const r = Math.random();
+
+      if (r < 0.35) {
+        // Wok sizzle burst ("tssshhh!")
+        const nLen = Math.floor(c.sampleRate * 0.45);
+        const nBuf = c.createBuffer(1, nLen, c.sampleRate);
+        const nd = nBuf.getChannelData(0);
+        for (let i = 0; i < nLen; i++) nd[i] = (Math.random() * 2 - 1) * Math.sin((i / nLen) * Math.PI);
+        const sSrc = c.createBufferSource();
+        sSrc.buffer = nBuf;
+        const hp = c.createBiquadFilter();
+        hp.type = 'highpass';
+        hp.frequency.value = 2800;
+        const g = c.createGain();
+        g.gain.setValueAtTime(0.025, now);
+        g.gain.exponentialRampToValueAtTime(0.001, now + 0.44);
+        sSrc.connect(hp);
+        hp.connect(g);
+        g.connect(c.destination);
+        sSrc.start(now);
+      } else if (r < 0.65) {
+        // Metal wok spatula clank ("tink-tink!")
+        for (let k = 0; k < 2; k++) {
+          const t = now + k * 0.14;
+          const osc = c.createOscillator();
+          const g = c.createGain();
+          osc.type = 'triangle';
+          osc.frequency.setValueAtTime(1650 + k * 210, t);
+          osc.frequency.exponentialRampToValueAtTime(980, t + 0.07);
+          g.gain.setValueAtTime(0.022, t);
+          g.gain.exponentialRampToValueAtTime(0.0005, t + 0.08);
+          osc.connect(g);
+          g.connect(c.destination);
+          osc.start(t);
+          osc.stop(t + 0.085);
+        }
+      } else if (r < 0.85) {
+        // Porcelain kopitiam cup & saucer clink!
+        const osc = c.createOscillator();
+        const g = c.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(2480, now);
+        g.gain.setValueAtTime(0.018, now);
+        g.gain.exponentialRampToValueAtTime(0.0005, now + 0.11);
+        osc.connect(g);
+        g.connect(c.destination);
+        osc.start(now);
+        osc.stop(now + 0.12);
+      } else {
+        // Teh Tarik foamy pour swoosh
+        const nLen = Math.floor(c.sampleRate * 0.55);
+        const nBuf = c.createBuffer(1, nLen, c.sampleRate);
+        const nd = nBuf.getChannelData(0);
+        for (let i = 0; i < nLen; i++) nd[i] = (Math.random() * 2 - 1) * Math.sin((i / nLen) * Math.PI);
+        const pSrc = c.createBufferSource();
+        pSrc.buffer = nBuf;
+        const bp = c.createBiquadFilter();
+        bp.type = 'bandpass';
+        bp.frequency.setValueAtTime(650, now);
+        bp.frequency.linearRampToValueAtTime(1350, now + 0.5);
+        bp.Q.value = 2.2;
+        const g = c.createGain();
+        g.gain.setValueAtTime(0.03, now);
+        g.gain.exponentialRampToValueAtTime(0.001, now + 0.54);
+        pSrc.connect(bp);
+        bp.connect(g);
+        g.connect(c.destination);
+        pSrc.start(now);
+      }
+    };
+
+    playMamakCue();
+    this.ambienceInterval = window.setInterval(playMamakCue, 2400);
+  }
+
+  public playHonk() {
+    const ctx = this.ensureContext();
+    if (!ctx) return;
+    const now = ctx.currentTime;
+    // Classic Malaysian double car horn: PIN! PIN!
+    [0, 0.2].forEach((offset) => {
+      [415, 523].forEach((freq) => {
+        const osc = ctx.createOscillator();
+        const g = ctx.createGain();
+        osc.type = 'sawtooth';
+        const lp = ctx.createBiquadFilter();
+        lp.type = 'lowpass';
+        lp.frequency.value = 1400;
+        osc.frequency.setValueAtTime(freq, now + offset);
+        g.gain.setValueAtTime(0.045, now + offset);
+        g.gain.exponentialRampToValueAtTime(0.001, now + offset + 0.14);
+        osc.connect(lp);
+        lp.connect(g);
+        g.connect(ctx.destination);
+        osc.start(now + offset);
+        osc.stop(now + offset + 0.15);
+      });
+    });
+  }
+
+  public playGoalCheer() {
+    const ctx = this.ensureContext();
+    if (!ctx) return;
+    const now = ctx.currentTime;
+    // Referee whistle + joyful fanfare triad
+    const notes = [523.25, 659.25, 783.99, 1046.5, 1318.5];
+    notes.forEach((f, i) => {
+      const osc = ctx.createOscillator();
+      const g = ctx.createGain();
+      osc.type = 'triangle';
+      const t = now + i * 0.06;
+      osc.frequency.setValueAtTime(f, t);
+      g.gain.setValueAtTime(0.12, t);
+      g.gain.exponentialRampToValueAtTime(0.001, t + 0.35);
+      osc.connect(g);
+      g.connect(ctx.destination);
+      osc.start(t);
+      osc.stop(t + 0.36);
+    });
+  }
+
+  public playSwat() {
+    const ctx = this.ensureContext();
+    if (!ctx) return;
+    const now = ctx.currentTime;
+    const osc = ctx.createOscillator();
+    const g = ctx.createGain();
+    osc.type = 'square';
+    osc.frequency.setValueAtTime(920, now);
+    osc.frequency.exponentialRampToValueAtTime(180, now + 0.07);
+    g.gain.setValueAtTime(0.09, now);
+    g.gain.exponentialRampToValueAtTime(0.001, now + 0.08);
+    osc.connect(g);
+    g.connect(ctx.destination);
+    osc.start(now);
+    osc.stop(now + 0.085);
+  }
+
+  public playRotiSpin(heightLevel = 1) {
+    const ctx = this.ensureContext();
+    if (!ctx) return;
+    const now = ctx.currentTime;
+    const osc = ctx.createOscillator();
+    const g = ctx.createGain();
+    osc.type = 'sine';
+    const base = 320 + heightLevel * 95;
+    osc.frequency.setValueAtTime(base, now);
+    osc.frequency.exponentialRampToValueAtTime(base * 1.65, now + 0.14);
+    g.gain.setValueAtTime(0.11, now);
+    g.gain.exponentialRampToValueAtTime(0.001, now + 0.16);
+    osc.connect(g);
+    g.connect(ctx.destination);
+    osc.start(now);
+    osc.stop(now + 0.17);
+  }
+
+  public playSplash() {
+    const ctx = this.ensureContext();
+    if (!ctx) return;
+    const now = ctx.currentTime;
+    const osc = ctx.createOscillator();
+    const g = ctx.createGain();
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(280, now);
+    osc.frequency.exponentialRampToValueAtTime(520, now + 0.1);
+    g.gain.setValueAtTime(0.1, now);
+    g.gain.exponentialRampToValueAtTime(0.001, now + 0.12);
+    osc.connect(g);
+    g.connect(ctx.destination);
+    osc.start(now);
+    osc.stop(now + 0.13);
+  }
+
+  public playShutter() {
+    const ctx = this.ensureContext();
+    if (!ctx) return;
+    const now = ctx.currentTime;
+    const nLen = Math.floor(ctx.sampleRate * 0.08);
+    const nBuf = ctx.createBuffer(1, nLen, ctx.sampleRate);
+    const nd = nBuf.getChannelData(0);
+    for (let i = 0; i < nLen; i++) nd[i] = (Math.random() * 2 - 1) * (1 - i / nLen);
+    const src = ctx.createBufferSource();
+    src.buffer = nBuf;
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(0.14, now);
+    g.gain.exponentialRampToValueAtTime(0.001, now + 0.08);
+    src.connect(g);
+    g.connect(ctx.destination);
+    src.start(now);
+  }
 }
 
 export const sound = new SoundEngine();

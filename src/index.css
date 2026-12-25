@@ -1002,8 +1002,8 @@ h3,
   }
 
   .hud-controls {
-    justify-content: flex-end;
-    flex-wrap: nowrap;
+    justify-content: flex-start;
+    flex-wrap: wrap;
   }
 
   .hud-brand {
@@ -1053,12 +1053,13 @@ h3,
   }
 
   .fever-btn {
-    padding: 5px 9px;
+    padding: 5px 10px;
     font-size: 11.5px;
     border-radius: 11px;
     border-width: 2px;
     gap: 5px;
-    flex: 1;
+    flex: 0 0 auto;
+    white-space: nowrap;
     justify-content: center;
   }
 

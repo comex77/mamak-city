@@ -75,6 +75,9 @@ export interface PlacedFurniture {
   readyForCustomerId?: string | null;
   servedDishId?: string | null;
   lastWokBoostAt?: number;
+  billReady?: boolean;
+  billAmount?: number;
+  billTimer?: number;
 }
 
 export interface StaffCandidate {
@@ -353,6 +356,65 @@ export interface SignatureCombo {
   drinkId: string;
 }
 
+export type BranchId = 'kl' | 'penang' | 'johor' | 'sarawak';
+
+export interface DoubleParkState {
+  plate: string;
+  carColor: string;
+  remaining: number;
+  duration: number;
+  honkPulse: number;
+}
+
+export interface ConvoyState {
+  bikes: number;
+  served: number;
+  target: number;
+  remaining: number;
+  duration: number;
+  rewardRm: number;
+}
+
+export interface PeddlerState {
+  kind: 'abang_tisu' | 'mak_cik_karipap';
+  x: number;
+  y: number;
+  stayTimer: number;
+  bought: boolean;
+  bubbleText: string;
+  animPhase: number;
+}
+
+export interface FlyEntity {
+  id: string;
+  tableUid: string;
+  tx: number;
+  ty: number;
+  angle: number;
+  life: number;
+}
+
+export interface CustomerReview {
+  id: string;
+  author: string;
+  stars: number;
+  text: string;
+  timeLabel: string;
+}
+
+export interface RotiShowPrompt {
+  customerName: string;
+  remaining: number;
+  duration: number;
+}
+
+export interface KuahOrderPrompt {
+  customerName: string;
+  curries: string[];
+  remaining: number;
+  duration: number;
+}
+
 export interface GameState {
   shopName: string;
   rm: number;
@@ -395,6 +457,26 @@ export interface GameState {
   inventory: Record<string, number>; // defId -> count stored
   musicOn: boolean;
   autoMopTimer: number;
+  // v5 Ultimate Malaysian Interactions & Ambience
+  ambienceOn: boolean;
+  activeBranch: BranchId;
+  unlockedBranches: BranchId[];
+  doublePark: DoubleParkState | null;
+  nextDoubleParkIn: number;
+  bolaGoalTimer: number;
+  bolaGoalCooldown: number;
+  convoy: ConvoyState | null;
+  nextConvoyIn: number;
+  peddler: PeddlerState | null;
+  nextPeddlerIn: number;
+  karmaAuraTimer: number;
+  karipapStock: number;
+  flies: FlyEntity[];
+  rotiShow: RotiShowPrompt | null;
+  nextRotiShowIn: number;
+  kuahOrder: KuahOrderPrompt | null;
+  nextKuahOrderIn: number;
+  reviews: CustomerReview[];
   activeMenu: Record<DishCategory, string>;
   unlockedDishes: string[];
   dishLevels: Record<string, number>; // dishId -> 1..10
@@ -416,7 +498,7 @@ export interface GameState {
   totalTimePlayed: number;
 }
 
-export type ActiveModal = 'none' | 'menu' | 'staff' | 'pasar' | 'quests' | 'settings';
+export type ActiveModal = 'none' | 'menu' | 'staff' | 'pasar' | 'quests' | 'settings' | 'photo';
 
 export type SelectedEntity =
   | { kind: 'furniture'; uid: string }
@@ -424,4 +506,5 @@ export type SelectedEntity =
   | { kind: 'customer'; uid: string }
   | { kind: 'oyen' }
   | { kind: 'busker' }
+  | { kind: 'peddler' }
   | null;

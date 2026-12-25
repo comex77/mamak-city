@@ -18,6 +18,8 @@ interface EntityPopoverProps {
   onPetOyen: () => void;
   onFeedOyen: () => void;
   onTipBusker: () => void;
+  onInteractPeddler: () => void;
+  onSettleKira: (uid: string) => void;
 }
 
 export function EntityPopover({
@@ -35,8 +37,45 @@ export function EntityPopover({
   onPetOyen,
   onFeedOyen,
   onTipBusker,
+  onInteractPeddler,
+  onSettleKira,
 }: EntityPopoverProps) {
   if (!selected) return null;
+
+  if (selected.kind === 'peddler') {
+    const pd = state.peddler;
+    if (!pd) return null;
+    const isTisu = pd.kind === 'abang_tisu';
+    return (
+      <div className="entity-popover" id="entity-popover">
+        <div className="entity-info">
+          <strong>{isTisu ? '🙏 Abang Tisu' : '🥟 Mak Cik Karipap'}</strong>
+          <span>
+            {pd.bought
+              ? pd.bubbleText
+              : isTisu
+                ? 'Buy 1 tissue pack (RM 5) for +15% RM Karma Aura for 60s!'
+                : 'Buy her hot karipap basket (RM 25) to stock +8 Grab-and-Go Karipap (sells RM 9 each)!'}
+          </span>
+        </div>
+        <div className="entity-actions">
+          {!pd.bought && (
+            <button
+              id="btn-interact-peddler"
+              className="btn btn-warm btn-sm"
+              disabled={state.rm < (isTisu ? 5 : 25)}
+              onClick={onInteractPeddler}
+            >
+              {isTisu ? '🙏 Buy Tissue (RM 5)' : '🥟 Buy Basket (RM 25)'}
+            </button>
+          )}
+          <button className="btn btn-ghost btn-sm" onClick={onDismiss} aria-label="Close">
+            <X size={14} />
+          </button>
+        </div>
+      </div>
+    );
+  }
 
   if (selected.kind === 'oyen') {
     const oyen = state.oyen;
@@ -206,6 +245,11 @@ export function EntityPopover({
         {canWok && (
           <button className="btn btn-warm btn-sm" onClick={() => onWokBoost(furn.uid)}>
             🔥 Wok Hei Boost!
+          </button>
+        )}
+        {furn.billReady && (
+          <button className="btn btn-warm btn-sm" onClick={() => onSettleKira(furn.uid)}>
+            🧮 Kira! (+RM {furn.billAmount ?? 5})
           </button>
         )}
         {canClean && (

@@ -1471,6 +1471,22 @@ function drawFurnitureItem(
     ctx.fillText('✨ CLEAN', sx, py + 2.5);
   }
 
+  // "Boss, Kira!" quick-tap bill badge
+  if (isTable(item.defId) && item.billReady) {
+    const bob = Math.sin(nowSec * 8) * 2.5;
+    const py = item.dirty ? cy - 56 + bob : cy - 40 + bob;
+    ctx.fillStyle = '#D97706';
+    drawRoundedRect(ctx, sx - 28, py - 8, 56, 15, 7);
+    ctx.fill();
+    ctx.strokeStyle = '#FEF08A';
+    ctx.lineWidth = 1.2;
+    ctx.stroke();
+    ctx.fillStyle = '#FFFFFF';
+    ctx.font = '700 8px "Plus Jakarta Sans", sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText(`🧮 KIRA +${item.billAmount ?? 5}`, sx, py + 2.5);
+  }
+
   ctx.restore();
 }
 
@@ -2176,6 +2192,9 @@ export function renderGameCanvas(
   // 9. Passing Malaysian Street Traffic
   drawStreetVehicles(ctx, state.vehicles, state.gridSize, day.isNight || isBlackout);
 
+  // 9b. v5 Street Encounters (Double-Park Myvi, Convoy Bikes, Peddlers & Buzzing Lalat)
+  drawV5StreetAndFlies(ctx, state, nowSec, day.isNight || isBlackout);
+
   // 10. TNB Blackout Customer Phone Flashlights & Blinking Wall Fuse Box!
   if (isBlackout) {
     for (const c of state.customers) {
@@ -2559,6 +2578,143 @@ function drawFestivalGroundDecor(
   ctx.restore();
 }
 
+function drawV5StreetAndFlies(
+  ctx: CanvasRenderingContext2D,
+  state: GameState,
+  nowSec: number,
+  isNight: boolean
+) {
+  ctx.save();
+
+  // 1. Midnight Geng Konvoi Motor (4 parked Kapcai/Superbikes along the curb!)
+  if (state.convoy) {
+    const bikeColors = ['#EF4444', '#2563EB', '#FACC15', '#10B981'];
+    for (let i = 0; i < state.convoy.bikes; i++) {
+      const p = tileToIso(0.7 + i * 1.15, state.gridSize + 1.32);
+      const bx = p.sx;
+      const by = p.sy + TILE_H / 2;
+      ctx.fillStyle = 'rgba(0,0,0,0.28)';
+      ctx.beginPath();
+      ctx.ellipse(bx, by + 3, 14, 6, 0, 0, Math.PI * 2);
+      ctx.fill();
+      // Wheels
+      ctx.fillStyle = '#18181B';
+      ctx.beginPath();
+      ctx.arc(bx - 8, by + 1, 4.5, 0, Math.PI * 2);
+      ctx.arc(bx + 8, by + 1, 4.5, 0, Math.PI * 2);
+      ctx.fill();
+      // Bike fairing
+      ctx.fillStyle = bikeColors[i % bikeColors.length];
+      drawRoundedRect(ctx, bx - 10, by - 9, 20, 8, 3);
+      ctx.fill();
+      // Glowing headlight
+      if (isNight) {
+        ctx.fillStyle = 'rgba(254, 240, 138, 0.75)';
+        ctx.beginPath();
+        ctx.arc(bx + 11, by - 5, 3.2, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+  }
+
+  // 2. Double-Park Honking Myvi Crisis!
+  if (state.doublePark) {
+    const midTx = Math.max(1.8, state.gridSize * 0.45);
+    const p = tileToIso(midTx, state.gridSize + 1.72);
+    const cx = p.sx;
+    const cy = p.sy + TILE_H / 2;
+    const honkShake = Math.sin(nowSec * 22) * 1.5;
+
+    ctx.fillStyle = 'rgba(0,0,0,0.34)';
+    ctx.beginPath();
+    ctx.ellipse(cx, cy + 5, 28, 12, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Iconic Malaysian Myvi hatchback body
+    drawIsoBox(ctx, cx + honkShake, cy - 10, 48, 22, 14, state.doublePark.carColor, '#CBD5E1', '#94A3B8');
+    // Roof cabin
+    drawIsoBox(ctx, cx + honkShake, cy - 23, 28, 13, 9, state.doublePark.carColor, '#334155', '#1E293B');
+
+    // Flashing orange hazard blinkers!
+    const blink = Math.floor(nowSec * 6) % 2 === 0;
+    if (blink) {
+      ctx.fillStyle = '#F97316';
+      ctx.beginPath();
+      ctx.arc(cx - 18, cy - 6, 4, 0, Math.PI * 2);
+      ctx.arc(cx + 18, cy - 6, 4, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    drawSpeechBubble(ctx, cx, cy - 60, `📢 PIN! PIN! ${state.doublePark.plate}`);
+  }
+
+  // 3. Abang Tisu / Mak Cik Karipap Street Peddler on Kaki Lima
+  if (state.peddler) {
+    const pd = state.peddler;
+    const p = tileToIso(pd.x, pd.y);
+    const sx = p.sx;
+    const baseY = p.sy + TILE_H / 2;
+    const bob = Math.abs(Math.sin(pd.animPhase)) * 2.5;
+
+    ctx.fillStyle = 'rgba(0,0,0,0.24)';
+    ctx.beginPath();
+    ctx.ellipse(sx, baseY + 2, 11, 5.5, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Outfit (Abang Tisu blue batik shirt vs Mak Cik Karipap floral baju kurung)
+    ctx.fillStyle = pd.kind === 'abang_tisu' ? '#2563EB' : '#DB2777';
+    drawRoundedRect(ctx, sx - 9, baseY - 23 - bob, 18, 17, 6);
+    ctx.fill();
+
+    // Head
+    ctx.fillStyle = '#C68642';
+    ctx.beginPath();
+    ctx.arc(sx, baseY - 30 - bob, 8.2, 0, Math.PI * 2);
+    ctx.fill();
+    // Kopiah or Tudung
+    ctx.fillStyle = pd.kind === 'abang_tisu' ? '#F8FAFC' : '#F472B6';
+    ctx.beginPath();
+    ctx.arc(sx, baseY - 32 - bob, 8.5, Math.PI, 0);
+    ctx.fill();
+
+    // Tissue pack or Karipap basket held in front
+    ctx.fillStyle = pd.kind === 'abang_tisu' ? '#FFFFFF' : '#D97706';
+    ctx.fillRect(sx + 6, baseY - 19 - bob, 10, 8);
+    ctx.strokeStyle = '#78350F';
+    ctx.lineWidth = 1;
+    ctx.strokeRect(sx + 6, baseY - 19 - bob, 10, 8);
+
+    if (pd.bubbleText) {
+      drawSpeechBubble(ctx, sx, baseY - 62 - bob, pd.bubbleText);
+    }
+  }
+
+  // 4. Sneaky Lalat (Buzzing Houseflies) around dirty tables
+  for (const fl of state.flies ?? []) {
+    const p = tileToIso(fl.tx, fl.ty);
+    const fx = p.sx + Math.cos(fl.angle) * 14;
+    const fy = p.sy + TILE_H / 2 - 22 + Math.sin(fl.angle * 1.6) * 7;
+    // Tiny wings
+    ctx.fillStyle = 'rgba(255,255,255,0.85)';
+    ctx.beginPath();
+    ctx.ellipse(fx - 3, fy - 2, 3.5, 1.8, -0.4, 0, Math.PI * 2);
+    ctx.ellipse(fx + 3, fy - 2, 3.5, 1.8, 0.4, 0, Math.PI * 2);
+    ctx.fill();
+    // Fly body + red target ring
+    ctx.fillStyle = '#18181B';
+    ctx.beginPath();
+    ctx.arc(fx, fy, 2.8, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(239, 68, 68, 0.75)';
+    ctx.lineWidth = 1.2;
+    ctx.beginPath();
+    ctx.arc(fx, fy, 8, 0, Math.PI * 2);
+    ctx.stroke();
+  }
+
+  ctx.restore();
+}
+
 export function hitTestCanvas(
   clientX: number,
   clientY: number,
@@ -2568,6 +2724,9 @@ export function hitTestCanvas(
   camera: CameraState
 ):
   | { kind: 'fusebox' }
+  | { kind: 'fly'; id: string }
+  | { kind: 'doublepark' }
+  | { kind: 'peddler' }
   | { kind: 'crate'; id: string }
   | { kind: 'tapau' }
   | { kind: 'oyen' }
@@ -2581,6 +2740,33 @@ export function hitTestCanvas(
     const p = worldToScreen(0, Math.min(2, state.gridSize - 1), width, height, camera, state.gridSize);
     if (Math.hypot(clientX - p.sx, clientY - (p.sy - 52 * camera.zoom)) < 36 * camera.zoom) {
       return { kind: 'fusebox' };
+    }
+  }
+
+  // 0b. Buzzing Lalat (Houseflies) — tap to swat!
+  for (const fl of state.flies ?? []) {
+    const p = worldToScreen(fl.tx, fl.ty, width, height, camera, state.gridSize);
+    const fx = p.sx + Math.cos(fl.angle) * 14 * camera.zoom;
+    const fy = p.sy + (TILE_H / 2 - 22 + Math.sin(fl.angle * 1.6) * 7) * camera.zoom;
+    if (Math.hypot(clientX - fx, clientY - fy) < 26 * camera.zoom) {
+      return { kind: 'fly', id: fl.id };
+    }
+  }
+
+  // 0c. Double-Park Honking Myvi
+  if (state.doublePark) {
+    const midTx = Math.max(1.8, state.gridSize * 0.45);
+    const p = worldToScreen(midTx, state.gridSize + 1.72, width, height, camera, state.gridSize);
+    if (Math.hypot(clientX - p.sx, clientY - (p.sy - 12 * camera.zoom)) < 44 * camera.zoom) {
+      return { kind: 'doublepark' };
+    }
+  }
+
+  // 0d. Abang Tisu / Mak Cik Karipap Peddler
+  if (state.peddler) {
+    const p = worldToScreen(state.peddler.x, state.peddler.y, width, height, camera, state.gridSize);
+    if (Math.hypot(clientX - p.sx, clientY - (p.sy - 12 * camera.zoom)) < 32 * camera.zoom) {
+      return { kind: 'peddler' };
     }
   }
 

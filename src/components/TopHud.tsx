@@ -1,4 +1,6 @@
 import {
+  Camera,
+  Coffee,
   FastForward,
   Music,
   Pause,
@@ -9,7 +11,7 @@ import {
   Volume2,
   VolumeX,
 } from 'lucide-react';
-import { FESTIVAL_MAP } from '../game/data';
+import { BRANCH_MAP, FESTIVAL_MAP } from '../game/data';
 import { getDayPhaseInfo } from '../game/simulation';
 import type { GameState } from '../game/types';
 
@@ -20,6 +22,12 @@ interface TopHudProps {
   onTogglePause: () => void;
   onActivateFever: () => void;
   onFixBlackout: () => void;
+  onResolveDoublePark: () => void;
+  onTriggerGoalCheer: () => void;
+  onOpenRotiShow: () => void;
+  onOpenKuahOrder: () => void;
+  onOpenPhoto: () => void;
+  onToggleAmbience: () => void;
   onToggleMusic: () => void;
   onToggleMute: () => void;
   onToggleSpeed: () => void;
@@ -33,6 +41,12 @@ export function TopHud({
   onTogglePause,
   onActivateFever,
   onFixBlackout,
+  onResolveDoublePark,
+  onTriggerGoalCheer,
+  onOpenRotiShow,
+  onOpenKuahOrder,
+  onOpenPhoto,
+  onToggleAmbience,
   onToggleMusic,
   onToggleMute,
   onToggleSpeed,
@@ -44,7 +58,12 @@ export function TopHud({
   const day = getDayPhaseInfo(state.timeOfDay);
   const inspWarning = state.inspector?.phase === 'warning';
   const buskerPlaying = Boolean(state.busker && state.busker.musicTimer > 0);
-  const festival = state.activeFestival && state.activeFestival !== 'none' ? FESTIVAL_MAP[state.activeFestival] : null;
+  const festival =
+    state.activeFestival && state.activeFestival !== 'none'
+      ? FESTIVAL_MAP[state.activeFestival]
+      : null;
+  const branch =
+    state.activeBranch && state.activeBranch !== 'kl' ? BRANCH_MAP[state.activeBranch] : null;
 
   return (
     <div className="top-hud-stack">
@@ -96,6 +115,19 @@ export function TopHud({
             <span>{day.label}</span>
           </div>
 
+          {branch && (
+            <button
+              id="hud-branch-pill"
+              className="hud-pill"
+              onClick={onOpenSettings}
+              style={{ cursor: 'pointer', borderColor: branch.accent }}
+              title={`${branch.name}: ${branch.bonusText}`}
+            >
+              <span>{branch.emoji}</span>
+              <span className="hide-sm">{branch.name.split(' ')[0]}</span>
+            </button>
+          )}
+
           {festival && (
             <button
               id="hud-festival-pill"
@@ -111,6 +143,19 @@ export function TopHud({
               <span>{festival.emoji}</span>
               <span className="hide-sm">{festival.name}</span>
             </button>
+          )}
+
+          {(state.karmaAuraTimer ?? 0) > 0 && (
+            <div className="hud-pill oyen-pill" title="Abang Tisu Karma Aura: +15% RM!">
+              <span>🙏 +15%</span>
+              <span className="sub-val">{Math.ceil(state.karmaAuraTimer)}s</span>
+            </div>
+          )}
+
+          {(state.karipapStock ?? 0) > 0 && (
+            <div className="hud-pill" title="Mak Cik Karipap grab-and-go counter stock (+RM 9 each)">
+              <span>🥟 ×{state.karipapStock}</span>
+            </div>
           )}
 
           {state.oyenAuraTimer > 0 && (
@@ -184,12 +229,34 @@ export function TopHud({
           </button>
 
           <button
+            id="btn-ambience"
+            className={`icon-btn ${state.ambienceOn && !state.muted ? 'active-toggle' : ''}`}
+            onClick={onToggleAmbience}
+            title={
+              state.ambienceOn
+                ? 'Turn Off Mamak Shop Ambience (Wok Sizzle & Chatter)'
+                : 'Play Authentic Mamak Shop Sound (Wok Sizzle, Cup Clinks & Chatter)'
+            }
+          >
+            <Coffee size={15} />
+          </button>
+
+          <button
             id="btn-music"
             className={`icon-btn ${state.musicOn && !state.muted ? 'active-toggle' : ''}`}
             onClick={onToggleMusic}
             title={state.musicOn ? 'Turn Off Kopitiam Lo-Fi Music' : 'Play Cozy Kopitiam Lo-Fi Music'}
           >
             <Music size={15} />
+          </button>
+
+          <button
+            id="btn-photo"
+            className="icon-btn"
+            onClick={onOpenPhoto}
+            title="Mamak Polaroid Photo Mode & Customer Reviews"
+          >
+            <Camera size={15} />
           </button>
 
           <button
@@ -205,14 +272,14 @@ export function TopHud({
             id="btn-settings"
             className="icon-btn"
             onClick={onOpenSettings}
-            title="Shop Settings, Festivals & Save"
+            title="Settings, Festivals, Branches & Save"
           >
             <Settings size={16} />
           </button>
         </div>
       </header>
 
-      {/* Renovation Auto-Pause OR Manual Closed Banner takes clean priority — flows below HUD with zero overlap! */}
+      {/* Priority Interactive Banner Stack — flows cleanly below Top HUD with zero overlap! */}
       {isRenovating ? (
         <div
           className="event-banner"
@@ -236,11 +303,7 @@ export function TopHud({
             <strong>KEDAI TUTUP (Shop Closed &amp; Paused)</strong>
             <span>Take your time upgrading menus, hiring staff, or redesigning without losing Popularity ★.</span>
           </div>
-          <button
-            id="btn-resume-shop"
-            className="btn btn-primary btn-sm"
-            onClick={onTogglePause}
-          >
+          <button id="btn-resume-shop" className="btn btn-primary btn-sm" onClick={onTogglePause}>
             ▶ Buka Kedai
           </button>
         </div>
@@ -255,13 +318,82 @@ export function TopHud({
             <strong>TNB Blackout! Lights Out!</strong>
             <span>Flip the Fuse Box on the wall (or tap Fix) for +RM 45 Hero Bonus!</span>
           </div>
-          <button
-            id="btn-fix-blackout"
-            className="btn btn-warm btn-sm"
-            onClick={onFixBlackout}
-          >
+          <button id="btn-fix-blackout" className="btn btn-warm btn-sm" onClick={onFixBlackout}>
             ⚡ Flip Fuse!
           </button>
+        </div>
+      ) : (state.bolaGoalTimer ?? 0) > 0 ? (
+        <div
+          className="event-banner"
+          id="bola-goal-banner"
+          style={{ borderColor: '#facc15', background: 'rgba(20, 83, 45, 0.96)' }}
+        >
+          <span className="event-banner-emoji">⚽</span>
+          <div className="event-banner-text">
+            <strong>GOOOAL!! HARIMAU MALAYA SCORED!!</strong>
+            <span>Tap to lead the shop cheer for +RM 65, +22% Fever &amp; happy fans!</span>
+          </div>
+          <button id="btn-bola-cheer" className="btn btn-warm btn-sm" onClick={onTriggerGoalCheer}>
+            📣 CHEER!! ({Math.ceil(state.bolaGoalTimer)}s)
+          </button>
+        </div>
+      ) : state.doublePark ? (
+        <div
+          className="event-banner"
+          id="doublepark-banner"
+          style={{ borderColor: '#fb923c', background: 'rgba(124, 45, 18, 0.96)' }}
+        >
+          <span className="event-banner-emoji">🚗</span>
+          <div className="event-banner-text">
+            <strong>PIN! PIN! Double-Park Block ({state.doublePark.plate})!</strong>
+            <span>Announce the car plate over the mic for +RM 35 &amp; +1.2★ Popularity!</span>
+          </div>
+          <button id="btn-resolve-doublepark" className="btn btn-warm btn-sm" onClick={onResolveDoublePark}>
+            📢 Announce Plate!
+          </button>
+        </div>
+      ) : state.rotiShow ? (
+        <div
+          className="event-banner"
+          id="roti-show-banner"
+          style={{ borderColor: '#f59e0b', background: 'rgba(120, 53, 15, 0.95)' }}
+        >
+          <span className="event-banner-emoji">🥞</span>
+          <div className="event-banner-text">
+            <strong>Roti Canai Terbang Request ({state.rotiShow.customerName})!</strong>
+            <span>Toss &amp; spin flying roti up to 5× for up to +RM 120 &amp; Fever!</span>
+          </div>
+          <button id="btn-start-roti-show" className="btn btn-warm btn-sm" onClick={onOpenRotiShow}>
+            🥞 Start Show!
+          </button>
+        </div>
+      ) : state.kuahOrder ? (
+        <div
+          className="event-banner"
+          id="kuah-order-banner"
+          style={{ borderColor: '#ea580c', background: 'rgba(124, 45, 18, 0.95)' }}
+        >
+          <span className="event-banner-emoji">🍛</span>
+          <div className="event-banner-text">
+            <strong>Nasi Kandar Kuah Banjir ({state.kuahOrder.customerName})!</strong>
+            <span>Scoop the exact 3 curries requested for +RM 95 Padu Bonus!</span>
+          </div>
+          <button id="btn-start-kuah-order" className="btn btn-warm btn-sm" onClick={onOpenKuahOrder}>
+            🍛 Scoop Kuah!
+          </button>
+        </div>
+      ) : state.convoy ? (
+        <div
+          className="event-banner"
+          id="convoy-banner"
+          style={{ borderColor: '#38bdf8', background: 'rgba(15, 23, 42, 0.95)' }}
+        >
+          <span className="event-banner-emoji">🏍️</span>
+          <div className="event-banner-text">
+            <strong>Geng Konvoi Motor Supper Rush! ({state.convoy.served}/{state.convoy.target} Dishes)</strong>
+            <span>Serve {state.convoy.target} dishes before time runs out for +RM {state.convoy.rewardRm} Bonus!</span>
+          </div>
+          <span className="event-timer">{Math.ceil(state.convoy.remaining)}s</span>
         </div>
       ) : inspWarning && state.inspector ? (
         <div

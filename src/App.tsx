@@ -2,10 +2,13 @@ import { Compass, Minus, Plus } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { BottomDock } from './components/BottomDock';
 import { EntityPopover } from './components/EntityPopover';
+import { KuahBanjirModal } from './components/KuahBanjirModal';
 import { MenuModal } from './components/MenuModal';
 import { OfflineModal } from './components/OfflineModal';
 import { PasarModal } from './components/PasarModal';
+import { PhotoReviewsModal } from './components/PhotoReviewsModal';
 import { QuestsModal } from './components/QuestsModal';
+import { RotiTerbangModal } from './components/RotiTerbangModal';
 import { SettingsModal } from './components/SettingsModal';
 import { ShopDrawer } from './components/ShopDrawer';
 import { StaffModal } from './components/StaffModal';
@@ -15,6 +18,7 @@ import { TehTarikModal } from './components/TehTarikModal';
 import { TopHud } from './components/TopHud';
 import { sound } from './game/audio';
 import {
+  BRANCH_MAP,
   DISH_MAP,
   FESTIVAL_MAP,
   FURNITURE_MAP,
@@ -32,15 +36,22 @@ import {
   boostStaffWithDrink,
   canPlaceFurnitureAt,
   collectCrate,
+  completeKuahOrder,
+  completeRotiShow,
   feedOyen,
   fixBlackout,
   grantXp,
+  interactPeddler,
   packTapauOrder,
   petOyen,
+  resolveDoublePark,
+  settleBossKira,
   spawnFloatingText,
   spawnParticles,
   stepSimulation,
+  swatFly,
   tipBusker,
+  triggerBolaGoalCheer,
   triggerManualClean,
   triggerWokHeiBoost,
 } from './game/simulation';
@@ -54,6 +65,7 @@ import {
 } from './game/storage';
 import type {
   ActiveModal,
+  BranchId,
   BuildModeState,
   Direction,
   DishCategory,
@@ -90,6 +102,9 @@ export function App() {
 
   const [activeModal, setActiveModal] = useState<ActiveModal>('none');
   const [showTehTarikGame, setShowTehTarikGame] = useState<boolean>(false);
+  const [showRotiGame, setShowRotiGame] = useState<boolean>(false);
+  const [showKuahGame, setShowKuahGame] = useState<boolean>(false);
+  const [snapshotUrl, setSnapshotUrl] = useState<string | null>(null);
   const [offlineSummary, setOfflineSummary] = useState<OfflineSummary | null>(
     initialRef.current.offline
   );
@@ -467,6 +482,28 @@ export function App() {
       return;
     }
 
+    if (hit.kind === 'fly') {
+      if (swatFly(state, hit.id)) {
+        forceUi();
+      }
+      return;
+    }
+
+    if (hit.kind === 'doublepark') {
+      if (resolveDoublePark(state)) {
+        showToast('📢 Announced car plate over mic! +RM 35 & +1.2★ Popularity!');
+        saveGameState(state);
+        forceUi();
+      }
+      return;
+    }
+
+    if (hit.kind === 'peddler') {
+      sound.playClick();
+      setSelected({ kind: 'peddler' });
+      return;
+    }
+
     if (hit.kind === 'crate') {
       collectCrate(state, hit.id);
       forceUi();
@@ -502,6 +539,11 @@ export function App() {
         // Immediate satisfying gameplay tap actions first!
         if (isStove(f.defId) && f.cookingOrderId) {
           triggerWokHeiBoost(state, f.uid);
+          forceUi();
+          return;
+        }
+        if (isTable(f.defId) && f.billReady) {
+          settleBossKira(state, f.uid);
           forceUi();
           return;
         }
@@ -798,6 +840,49 @@ export function App() {
     forceUi();
   };
 
+  const handleSelectBranch = (branchId: BranchId) => {
+    const state = stateRef.current;
+    const info = BRANCH_MAP[branchId];
+    if (!info) return;
+    if (!state.unlockedBranches) state.unlockedBranches = ['kl'];
+    const owned = state.unlockedBranches.includes(branchId);
+    if (!owned) {
+      if (state.level < info.unlockLevel || state.rm < info.cost) {
+        showToast(`Requires Lv.${info.unlockLevel} & RM ${info.cost}!`);
+        return;
+      }
+      state.rm -= info.cost;
+      state.unlockedBranches.push(branchId);
+      // Automatically unlock the branch's 2 signature regional dishes!
+      for (const dId of info.signatureDishes) {
+        if (!state.unlockedDishes.includes(dId)) {
+          state.unlockedDishes.push(dId);
+        }
+      }
+      sound.playLevelUp();
+      showToast(`${info.emoji} Opened ${info.name} Branch & unlocked regional dishes! 🎉`);
+    } else {
+      sound.playClick();
+      showToast(`${info.emoji} Switched to ${info.name}!`);
+    }
+    state.activeBranch = branchId;
+    saveGameState(state);
+    forceUi();
+  };
+
+  const capturePolaroid = () => {
+    sound.playShutter();
+    if (canvasRef.current) {
+      try {
+        setSnapshotUrl(canvasRef.current.toDataURL('image/png'));
+      } catch {
+        setSnapshotUrl(null);
+      }
+    }
+    setSelected(null);
+    setActiveModal('photo');
+  };
+
   const handleSellFurniture = (uid: string) => {
     const state = stateRef.current;
     const idx = state.furniture.findIndex((item) => item.uid === uid);
@@ -917,6 +1002,44 @@ export function App() {
                 forceUi();
               }
             }}
+            onResolveDoublePark={() => {
+              if (resolveDoublePark(state)) {
+                showToast('📢 Announced car plate over mic! +RM 35 & +1.2★ Popularity!');
+                saveGameState(state);
+                forceUi();
+              }
+            }}
+            onTriggerGoalCheer={() => {
+              if (triggerBolaGoalCheer(state)) {
+                showToast('⚽ GOOOAL!! Shop cheered! +RM 65 & +22% Fever!');
+                saveGameState(state);
+                forceUi();
+              }
+            }}
+            onOpenRotiShow={() => {
+              sound.playOrderPop();
+              setShowRotiGame(true);
+            }}
+            onOpenKuahOrder={() => {
+              sound.playOrderPop();
+              setShowKuahGame(true);
+            }}
+            onOpenPhoto={capturePolaroid}
+            onToggleAmbience={() => {
+              state.ambienceOn = !state.ambienceOn;
+              if (state.ambienceOn && state.muted) {
+                state.muted = false;
+                sound.muted = false;
+              }
+              sound.setAmbienceEnabled(state.ambienceOn && !state.muted);
+              saveGameState(state);
+              showToast(
+                state.ambienceOn
+                  ? '☕ Mamak Shop Ambience ON (Wok Sizzle, Cup Clinks & Chatter)!'
+                  : '🔇 Mamak Shop Ambience OFF'
+              );
+              forceUi();
+            }}
             onToggleMusic={() => {
               state.musicOn = !state.musicOn;
               if (state.musicOn && state.muted) {
@@ -932,6 +1055,7 @@ export function App() {
               state.muted = !state.muted;
               sound.muted = state.muted;
               sound.setMusicEnabled(state.musicOn && !state.muted);
+              sound.setAmbienceEnabled(state.ambienceOn && !state.muted);
               saveGameState(state);
               forceUi();
             }}
@@ -965,8 +1089,8 @@ export function App() {
           {/* Helpful interactive tip pill */}
           {!buildMode.active && (
             <div className="quick-tip-pill">
-              🔥 <strong>Tap stoves</strong> for Wok Hei · 🛵 <strong>Pack Tapau</strong> riders · 🤏{' '}
-              <strong>Pinch</strong> with 2 fingers to zoom!
+              🔥 <strong>Tap stoves</strong> for Wok Hei · 🧮 <strong>Tap Kira!</strong> for speed tips · ☕{' '}
+              <strong>Shop Ambience</strong> in top bar!
             </div>
           )}
 
@@ -1028,6 +1152,21 @@ export function App() {
                   forceUi();
                 } else {
                   showToast('Need RM 10 to tip the busker!');
+                }
+              }}
+              onInteractPeddler={() => {
+                const res = interactPeddler(state);
+                showToast(res.msg);
+                if (res.ok) {
+                  saveGameState(state);
+                  setSelected(null);
+                }
+                forceUi();
+              }}
+              onSettleKira={(uid) => {
+                if (settleBossKira(state, uid)) {
+                  setSelected(null);
+                  forceUi();
                 }
               }}
             />
@@ -1122,6 +1261,15 @@ export function App() {
             />
           )}
 
+          {activeModal === 'photo' && (
+            <PhotoReviewsModal
+              state={state}
+              snapshotDataUrl={snapshotUrl}
+              onRetake={capturePolaroid}
+              onClose={() => setActiveModal('none')}
+            />
+          )}
+
           {activeModal === 'settings' && (
             <SettingsModal
               state={state}
@@ -1140,6 +1288,7 @@ export function App() {
                 showToast(`${info.emoji} ${info.name} active! ${info.bonusText}`);
                 forceUi();
               }}
+              onSelectBranch={handleSelectBranch}
               onManualSave={() => {
                 saveGameState(state);
                 setHasSave(true);
@@ -1174,6 +1323,39 @@ export function App() {
                 showToast(`🧋 TEH TARIK FEVER! ${mult} RM & Turbo Crew!`);
                 forceUi();
               }}
+            />
+          )}
+
+          {showRotiGame && state.rotiShow && (
+            <RotiTerbangModal
+              customerName={state.rotiShow.customerName}
+              onComplete={(tosses) => {
+                setShowRotiGame(false);
+                const reward = completeRotiShow(state, tosses);
+                saveGameState(state);
+                showToast(`🥞 Roti Terbang ${tosses}×! +RM ${reward}!`);
+                forceUi();
+              }}
+              onClose={() => setShowRotiGame(false)}
+            />
+          )}
+
+          {showKuahGame && state.kuahOrder && (
+            <KuahBanjirModal
+              customerName={state.kuahOrder.customerName}
+              targetCurries={state.kuahOrder.curries}
+              onComplete={(matched) => {
+                setShowKuahGame(false);
+                const reward = completeKuahOrder(state, matched);
+                saveGameState(state);
+                showToast(
+                  matched >= 3
+                    ? `🍛 Kuah Banjir Padu 3/3! +RM ${reward}!`
+                    : `🍛 Kuah Campur (${matched}/3)! +RM ${reward}`
+                );
+                forceUi();
+              }}
+              onClose={() => setShowKuahGame(false)}
             />
           )}
 

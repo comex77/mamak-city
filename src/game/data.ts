@@ -1,4 +1,5 @@
 import type {
+  BranchId,
   CustomerArchetype,
   DishCategory,
   DishDef,
@@ -440,6 +441,97 @@ export const DISHES: DishDef[] = [
     unlockCost: 780,
     flavorText: 'Cooling pandan & basil-seed Ramadan favorite with dates & malva nuts.',
     ingredients: { santan: 3, gula_melaka: 4, daun_teh: 2 },
+  },
+  // Regional Malaysian Branch Specialties!
+  {
+    id: 'pasembur_penang',
+    name: 'Pasembur Padang Kota',
+    category: 'starter',
+    emoji: '🥗',
+    accentColor: '#EA580C',
+    plateColor: '#FFEDD5',
+    basePrice: 22,
+    baseXp: 16,
+    cookTime: 2.9,
+    unlockLevel: 6,
+    unlockCost: 420,
+    flavorText: 'Penang crispy prawn fritters, cucumber & spicy sweet potato peanut gravy!',
+    ingredients: { tepung: 3, sambal: 3 },
+  },
+  {
+    id: 'ais_kacang_penang',
+    name: 'Ais Kacang Special',
+    category: 'dessert',
+    emoji: '🍧',
+    accentColor: '#EC4899',
+    plateColor: '#FCE7F3',
+    basePrice: 21,
+    baseXp: 15,
+    cookTime: 2.6,
+    unlockLevel: 6,
+    unlockCost: 400,
+    flavorText: 'Towering shaved ice drenched in rose syrup, gula melaka, corn & red beans!',
+    ingredients: { gula_melaka: 3, santan: 2 },
+  },
+  {
+    id: 'kacang_pool_johor',
+    name: 'Kacang Pool Larkin',
+    category: 'starter',
+    emoji: '🍳',
+    accentColor: '#B45309',
+    plateColor: '#FEF3C7',
+    basePrice: 26,
+    baseXp: 19,
+    cookTime: 3.1,
+    unlockLevel: 8,
+    unlockCost: 620,
+    flavorText: 'Johor spiced fava bean stew topped with sunny-side egg & thick toasted bread!',
+    ingredients: { tepung: 3, sambal: 3, ayam_rempah: 2 },
+  },
+  {
+    id: 'laksa_johor',
+    name: 'Laksa Johor Diraja',
+    category: 'main',
+    emoji: '🍝',
+    accentColor: '#DC2626',
+    plateColor: '#FEE2E2',
+    basePrice: 34,
+    baseXp: 25,
+    cookTime: 3.5,
+    unlockLevel: 8,
+    unlockCost: 750,
+    flavorText: 'Rich mackerel coconut gravy over spaghetti with sambal belacan & lime!',
+    ingredients: { santan: 4, sambal: 4, ayam_rempah: 2 },
+  },
+  {
+    id: 'kolo_mee_sarawak',
+    name: 'Kolo Mee Sarawak',
+    category: 'main',
+    emoji: '🍜',
+    accentColor: '#D97706',
+    plateColor: '#FEF9C3',
+    basePrice: 36,
+    baseXp: 26,
+    cookTime: 3.2,
+    unlockLevel: 10,
+    unlockCost: 880,
+    flavorText: 'Springy Kuching curly noodles tossed in fragrant shallot oil & crispy shallots!',
+    ingredients: { tepung: 4, ayam_rempah: 4 },
+  },
+  {
+    id: 'teh_c_peng_sarawak',
+    name: 'Teh C Peng Special',
+    category: 'drink',
+    emoji: '🧋',
+    accentColor: '#92400E',
+    plateColor: '#FEF3C7',
+    basePrice: 28,
+    baseXp: 22,
+    cookTime: 2.8,
+    unlockLevel: 10,
+    unlockCost: 820,
+    flavorText: 'Iconic 3-layer Sarawak iced tea with rich Gula Apong palm nectar!',
+    ingredients: { daun_teh: 4, gula_melaka: 4, santan: 2 },
   },
 ];
 
@@ -1325,3 +1417,93 @@ export function xpRequiredForLevel(level: number): number {
 export const FESTIVAL_MAP = Object.fromEntries(
   FESTIVALS.map((f) => [f.id, f])
 ) as Record<FestivalId, (typeof FESTIVALS)[number]>;
+
+export const BRANCHES: Array<{
+  id: BranchId;
+  name: string;
+  city: string;
+  emoji: string;
+  unlockLevel: number;
+  cost: number;
+  bonusText: string;
+  accent: string;
+  signatureDishes: string[];
+}> = [
+  {
+    id: 'kl',
+    name: 'Kuala Lumpur HQ',
+    city: 'Jalan Makan, KL',
+    emoji: '🏙️',
+    unlockLevel: 1,
+    cost: 0,
+    bonusText: 'Classic 24-Jam Mamak HQ',
+    accent: '#1F5C4D',
+    signatureDishes: ['roti_canai', 'teh_tarik'],
+  },
+  {
+    id: 'penang',
+    name: 'Penang Heritage',
+    city: 'Georgetown, Penang',
+    emoji: '🏝️',
+    unlockLevel: 4,
+    cost: 350,
+    bonusText: '+12% RM on all dishes & unlocks Pasembur + Ais Kacang!',
+    accent: '#EA580C',
+    signatureDishes: ['pasembur_penang', 'ais_kacang_penang'],
+  },
+  {
+    id: 'johor',
+    name: 'Johor Selatan',
+    city: 'Larkin, Johor Bahru',
+    emoji: '🌊',
+    unlockLevel: 6,
+    cost: 550,
+    bonusText: '+15% Tips & unlocks Laksa Johor + Kacang Pool!',
+    accent: '#2563EB',
+    signatureDishes: ['kacang_pool_johor', 'laksa_johor'],
+  },
+  {
+    id: 'sarawak',
+    name: 'Sarawak Borneo',
+    city: 'Waterfront, Kuching',
+    emoji: '🦅',
+    unlockLevel: 8,
+    cost: 800,
+    bonusText: '+20% XP & unlocks Kolo Mee + Teh C Peng Special!',
+    accent: '#B45309',
+    signatureDishes: ['kolo_mee_sarawak', 'teh_c_peng_sarawak'],
+  },
+];
+
+export const BRANCH_MAP = Object.fromEntries(
+  BRANCHES.map((b) => [b.id, b])
+) as Record<BranchId, (typeof BRANCHES)[number]>;
+
+export const KUAH_CURRIES = [
+  { id: 'kari_ikan', name: 'Kari Ikan', emoji: '🐟', color: '#EA580C' },
+  { id: 'kari_daging', name: 'Kari Daging', emoji: '🥩', color: '#991B1B' },
+  { id: 'kuah_hitam', name: 'Kuah Hitam', emoji: '🖤', color: '#292524' },
+  { id: 'kari_sotong', name: 'Kari Sotong', emoji: '🦑', color: '#C2410C' },
+  { id: 'dalca', name: 'Kuah Dalca', emoji: '🥘', color: '#CA8A04' },
+];
+
+export const MY_PLATES = [
+  'WXY 8842',
+  'VBG 4021',
+  'JDT 9918',
+  'PNG 5523',
+  'BMA 7120',
+  'QAA 3309',
+  'WKL 1234',
+];
+
+export const FUNNY_REVIEWS = [
+  'Roti canai garing di luar, lembut di dalam! Kucing Oyen pun sangat peramah 5/5 ⭐',
+  'Kuah banjir padu gila boss! Ane kira bill dalam 0.5 saat je, confirm repeat!',
+  'Lepak Kaki Lima pukul 2 pagi tengok bola, Teh Tarik kaw berbuih tinggi!',
+  'Tandas bersih Gred A, ada Robot Mop lagi! Memang terbaik kat kawasan ni.',
+  'Milo Dinosaur pekat sampai boleh berdiri sudu! Anak-anak suka sangat.',
+  'Myvi saya kena panggil mic sebab double park 😂 tapi makanan sedap, maaf boss!',
+  'Karipap Mak Cik panas-panas + Nasi Lemak sambal padu, 10/10!',
+  'Geng konvoi motor semua puas hati, servis laju macam turbo!',
+];

@@ -1,13 +1,14 @@
 import { Home, RotateCcw, Save, X } from 'lucide-react';
 import { useState } from 'react';
-import { FESTIVALS } from '../game/data';
-import type { FestivalId, GameState } from '../game/types';
+import { BRANCHES, FESTIVALS } from '../game/data';
+import type { BranchId, FestivalId, GameState } from '../game/types';
 
 interface SettingsModalProps {
   state: GameState;
   onClose: () => void;
   onRenameShop: (name: string) => void;
   onSelectFestival: (festivalId: FestivalId) => void;
+  onSelectBranch: (branchId: BranchId) => void;
   onManualSave: () => void;
   onOpenStartScreen: () => void;
   onResetGame: () => void;
@@ -18,6 +19,7 @@ export function SettingsModal({
   onClose,
   onRenameShop,
   onSelectFestival,
+  onSelectBranch,
   onManualSave,
   onOpenStartScreen,
   onResetGame,
@@ -27,14 +29,51 @@ export function SettingsModal({
 
   return (
     <div className="modal-backdrop" onClick={onClose}>
-      <div className="modal-panel" id="modal-settings" style={{ maxWidth: 520 }} onClick={(e) => e.stopPropagation()}>
+      <div className="modal-panel" id="modal-settings" style={{ maxWidth: 540 }} onClick={(e) => e.stopPropagation()}>
         <div className="modal-header">
-          <h2>⚙️ Settings, Festivals &amp; Save</h2>
+          <h2>⚙️ Settings, Branches &amp; Festivals</h2>
           <button className="modal-close" onClick={onClose} aria-label="Close settings">
             <X size={18} />
           </button>
         </div>
         <div className="modal-body">
+          <div className="item-card">
+            <div className="item-name">🗺️ Regional Malaysian Branches</div>
+            <div style={{ fontSize: 12, color: '#6c5343' }}>
+              Unlock regional branches to earn state bonuses &amp; automatically unlock their signature dishes!
+            </div>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(195px, 1fr))', gap: 6 }}>
+              {BRANCHES.map((b) => {
+                const owned = (state.unlockedBranches ?? ['kl']).includes(b.id);
+                const active = (state.activeBranch ?? 'kl') === b.id;
+                const canBuy = !owned && state.level >= b.unlockLevel && state.rm >= b.cost;
+                return (
+                  <button
+                    key={b.id}
+                    id={`btn-branch-${b.id}`}
+                    className={`btn btn-sm ${active ? 'btn-primary' : 'btn-ghost'}`}
+                    style={{
+                      flexDirection: 'column',
+                      alignItems: 'flex-start',
+                      textAlign: 'left',
+                      padding: '8px 10px',
+                      gap: 2,
+                      borderColor: active ? b.accent : undefined,
+                      opacity: owned || canBuy ? 1 : 0.65,
+                    }}
+                    disabled={!owned && !canBuy}
+                    onClick={() => onSelectBranch(b.id)}
+                  >
+                    <span style={{ fontWeight: 800 }}>
+                      {b.emoji} {b.name} {active ? '✅' : owned ? '' : state.level < b.unlockLevel ? `(Lv.${b.unlockLevel})` : `(RM ${b.cost})`}
+                    </span>
+                    <span style={{ fontSize: 10.5, opacity: 0.85, fontWeight: 600 }}>{b.bonusText}</span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
           <div className="item-card">
             <div className="item-name">🏮 Malaysian Festival Mode</div>
             <div style={{ fontSize: 12, color: '#6c5343' }}>

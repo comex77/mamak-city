@@ -3,8 +3,11 @@ import {
   CUSTOMER_ARCHETYPES,
   DISH_MAP,
   EVENTS_DATA,
+  FUNNY_REVIEWS,
   FURNITURE_MAP,
   INGREDIENT_LIST,
+  KUAH_CURRIES,
+  MY_PLATES,
   getDishPrice,
   getDishXp,
   staffXpRequired,
@@ -543,16 +546,53 @@ function updateCustomers(state: GameState, dt: number, blocked: Set<string>) {
           spawnParticles(state, c.x, c.y, 'sparkle', 10);
         }
 
-        state.rm += earnings;
-        state.stats.rm_earned += earnings;
+        // v5 Regional Branch + Karma Aura bonuses
+        const branchRmMult =
+          state.activeBranch === 'penang' ? 1.12 : state.activeBranch === 'johor' ? 1.15 : 1.0;
+        const karmaMult = (state.karmaAuraTimer ?? 0) > 0 ? 1.15 : 1.0;
+        const finalEarnings = Math.round(earnings * branchRmMult * karmaMult);
+        const finalXp = Math.round(xpGain * (state.activeBranch === 'sarawak' ? 1.2 : 1.0));
+
+        state.rm += finalEarnings;
+        state.stats.rm_earned += finalEarnings;
         state.stats.dishes_served += 1;
         state.popularity = Math.min(50, state.popularity + (c.isVip ? 0.8 : 0.18));
+
+        // Grab-and-go Mak Cik Karipap instant bonus!
+        if ((state.karipapStock ?? 0) > 0) {
+          state.karipapStock -= 1;
+          state.rm += 9;
+          state.stats.rm_earned += 9;
+          spawnFloatingText(state, c.x, c.y - 0.35, '🥟 +RM 9 Karipap!', '#FBBF24', 0.95);
+        }
+
+        // Midnight Geng Konvoi Motor progress!
+        if (state.convoy) {
+          state.convoy.served += 1;
+          if (state.convoy.served >= state.convoy.target) {
+            const bonus = state.convoy.rewardRm;
+            state.rm += bonus;
+            state.stats.rm_earned += bonus;
+            state.popularity = Math.min(50, state.popularity + 1.5);
+            spawnFloatingText(
+              state,
+              Math.floor(state.gridSize / 2),
+              state.gridSize,
+              `🏍️ KONVOI PUAS HATI! +RM ${bonus}!`,
+              '#FFE169',
+              1.35
+            );
+            spawnParticles(state, Math.floor(state.gridSize / 2), state.gridSize, 'coin', 16);
+            sound.playLevelUp();
+            state.convoy = null;
+          }
+        }
 
         if (state.feverTimer <= 0) {
           state.feverMeter = Math.min(100, state.feverMeter + (c.isVip ? 20 : 11));
         }
 
-        grantXp(state, xpGain);
+        grantXp(state, finalXp);
 
         const suffix =
           state.feverTimer > 0
@@ -569,12 +609,25 @@ function updateCustomers(state: GameState, dt: number, blocked: Set<string>) {
           state,
           c.x,
           c.y,
-          `+RM ${earnings}${suffix}`,
+          `+RM ${finalEarnings}${suffix}`,
           c.isCombo ? '#FDE047' : c.isVip ? '#FFE066' : '#A7F3A0',
           c.isVip || c.isCombo ? 1.22 : 1.05
         );
         spawnParticles(state, c.x, c.y, 'coin', c.isVip || c.isCombo ? 8 : 4);
         sound.playCash();
+
+        // Occasional funny Malaysian customer review!
+        if (Math.random() < (c.isVip ? 0.55 : 0.16)) {
+          if (!state.reviews) state.reviews = [];
+          state.reviews.unshift({
+            id: makeUid('rev'),
+            author: c.name,
+            stars: state.cleanliness >= 75 ? 5 : 4,
+            text: pick(FUNNY_REVIEWS),
+            timeLabel: day.label,
+          });
+          if (state.reviews.length > 14) state.reviews.length = 14;
+        }
 
         if (Math.random() < (c.isVip ? 0.85 : 0.28) && state.crates.length < 5) {
           const dropIng = pick(INGREDIENT_LIST).id;
@@ -591,8 +644,14 @@ function updateCustomers(state: GameState, dt: number, blocked: Set<string>) {
 
         if (table) {
           table.servedDishId = null;
-          if (Math.random() < 0.65) {
+          if (Math.random() < 0.6) {
             table.dirty = true;
+          }
+          // "Boss, Kira!" quick-tap bill tip opportunity!
+          if (!table.billReady && Math.random() < 0.52) {
+            table.billReady = true;
+            table.billAmount = Math.max(5, Math.round(finalEarnings * 0.35));
+            table.billTimer = 9;
           }
         }
         if (seat) {
@@ -1572,6 +1631,7 @@ export function stepSimulation(state: GameState, rawDt: number) {
   updateBlackout(state, dt);
   updateInspector(state, dt, blocked);
   updateVehicles(state, dt);
+  updateV5Encounters(state, dt);
 
   // Auto-Milo Dispenser: passive stamina recharge for all staff
   const miloDispensers = state.furniture.filter((f) => f.defId === 'milo_dispenser').length;
@@ -1808,4 +1868,311 @@ export function canPlaceFurnitureAt(
     }
   }
   return { ok: true };
+}
+
+// ============================================================================
+// v5 ULTIMATE MALAYSIAN INTERACTIONS & STREET ENCOUNTERS
+// ============================================================================
+
+function updateV5Encounters(state: GameState, dt: number) {
+  const day = getDayPhaseInfo(state.timeOfDay);
+
+  // 1. Karma Aura timer (Abang Tisu)
+  if ((state.karmaAuraTimer ?? 0) > 0) {
+    state.karmaAuraTimer = Math.max(0, state.karmaAuraTimer - dt);
+  }
+
+  // 2. "Boss, Kira!" table bill timers
+  for (const f of state.furniture) {
+    if (f.billReady) {
+      f.billTimer = (f.billTimer ?? 0) - dt;
+      if (f.billTimer <= 0) {
+        f.billReady = false;
+        f.billAmount = 0;
+      }
+    }
+  }
+
+  // 3. Double-Park Honk Crisis ("PIN! PIN! Siapa punya Myvi?!")
+  if (state.doublePark) {
+    state.doublePark.remaining -= dt;
+    state.doublePark.honkPulse += dt * 6;
+    if (state.doublePark.remaining <= 0) {
+      state.doublePark = null;
+      state.nextDoubleParkIn = 46 + Math.random() * 25;
+    }
+  } else {
+    state.nextDoubleParkIn = (state.nextDoubleParkIn ?? 38) - dt;
+    if (state.nextDoubleParkIn <= 0 && !state.blackout) {
+      state.doublePark = {
+        plate: pick(MY_PLATES),
+        carColor: pick(['#F8FAFC', '#EF4444', '#2563EB', '#FACC15']),
+        remaining: 20,
+        duration: 20,
+        honkPulse: 0,
+      };
+      sound.playHonk();
+    }
+  }
+
+  // 4. Interactive Bola Watch Party "GOOOAL!!" Cheer
+  if (state.activeEvent?.type === 'bola_match') {
+    if ((state.bolaGoalTimer ?? 0) > 0) {
+      state.bolaGoalTimer = Math.max(0, state.bolaGoalTimer - dt);
+    } else {
+      state.bolaGoalCooldown = (state.bolaGoalCooldown ?? 10) - dt;
+      if (state.bolaGoalCooldown <= 0) {
+        state.bolaGoalTimer = 6.5;
+        state.bolaGoalCooldown = 14;
+        sound.playOrderPop();
+      }
+    }
+  } else {
+    state.bolaGoalTimer = 0;
+  }
+
+  // 5. Midnight Geng Konvoi Motor (Supper / Night Rush Squad)
+  if (state.convoy) {
+    state.convoy.remaining -= dt;
+    if (state.convoy.remaining <= 0) {
+      state.convoy = null;
+      state.nextConvoyIn = 65 + Math.random() * 30;
+    }
+  } else {
+    state.nextConvoyIn = (state.nextConvoyIn ?? 50) - dt;
+    if (state.nextConvoyIn <= 0 && (day.isNight || state.customers.length >= 2)) {
+      state.convoy = {
+        bikes: 4,
+        served: 0,
+        target: 5,
+        remaining: 42,
+        duration: 42,
+        rewardRm: 350,
+      };
+      sound.playOrderPop();
+    }
+  }
+
+  // 6. Abang Tisu & Mak Cik Karipap Street Peddlers
+  if (state.peddler) {
+    state.peddler.stayTimer -= dt;
+    state.peddler.animPhase += dt * 4;
+    if (state.peddler.stayTimer <= 0) {
+      state.peddler = null;
+      state.nextPeddlerIn = 38 + Math.random() * 20;
+    }
+  } else {
+    state.nextPeddlerIn = (state.nextPeddlerIn ?? 25) - dt;
+    if (state.nextPeddlerIn <= 0) {
+      const kind = Math.random() < 0.5 ? 'abang_tisu' : 'mak_cik_karipap';
+      state.peddler = {
+        kind,
+        x: Math.max(0.6, state.gridSize - 2.2),
+        y: state.gridSize + 0.45,
+        stayTimer: 32,
+        bought: false,
+        bubbleText:
+          kind === 'abang_tisu' ? 'Tisu RM 5, boss? 🙏' : 'Karipap panas-panas! 🥟',
+        animPhase: 0,
+      };
+    }
+  }
+
+  // 7. Sneaky Lalat (Houseflies) buzzing near dirty tables
+  if (!state.flies) state.flies = [];
+  for (let i = state.flies.length - 1; i >= 0; i--) {
+    const fl = state.flies[i];
+    fl.angle += dt * 7.5;
+    fl.life -= dt;
+    const tbl = state.furniture.find((f) => f.uid === fl.tableUid);
+    if (!tbl || !tbl.dirty || fl.life <= 0) {
+      state.flies.splice(i, 1);
+    }
+  }
+  if (state.flies.length < 3 && Math.random() < dt * 0.45) {
+    const dirtyTbl = state.furniture.find(
+      (f) => isTable(f.defId) && f.dirty && !state.flies.some((fl) => fl.tableUid === f.uid)
+    );
+    if (dirtyTbl) {
+      state.flies.push({
+        id: makeUid('fly'),
+        tableUid: dirtyTbl.uid,
+        tx: dirtyTbl.tx,
+        ty: dirtyTbl.ty,
+        angle: Math.random() * Math.PI * 2,
+        life: 16,
+      });
+    }
+  }
+
+  // 8. Roti Canai Terbang Show Prompt
+  if (state.rotiShow) {
+    state.rotiShow.remaining -= dt;
+    if (state.rotiShow.remaining <= 0) {
+      state.rotiShow = null;
+      state.nextRotiShowIn = 36 + Math.random() * 20;
+    }
+  } else {
+    state.nextRotiShowIn = (state.nextRotiShowIn ?? 24) - dt;
+    if (state.nextRotiShowIn <= 0 && !state.kuahOrder) {
+      state.rotiShow = {
+        customerName: pick(['Datuk Razak', 'Mat Salleh Tourist', 'Kak Farah', 'Bro Hafiz']),
+        remaining: 20,
+        duration: 20,
+      };
+      sound.playOrderPop();
+    }
+  }
+
+  // 9. Nasi Kandar "Kuah Banjir" Scoop Prompt
+  if (state.kuahOrder) {
+    state.kuahOrder.remaining -= dt;
+    if (state.kuahOrder.remaining <= 0) {
+      state.kuahOrder = null;
+      state.nextKuahOrderIn = 40 + Math.random() * 20;
+    }
+  } else {
+    state.nextKuahOrderIn = (state.nextKuahOrderIn ?? 34) - dt;
+    if (state.nextKuahOrderIn <= 0 && !state.rotiShow) {
+      const shuffled = [...KUAH_CURRIES].sort(() => Math.random() - 0.5);
+      state.kuahOrder = {
+        customerName: pick(['Abang Penang', 'Uncle Lim', 'Boss Zaki', 'Kak Nora']),
+        curries: shuffled.slice(0, 3).map((c) => c.id),
+        remaining: 22,
+        duration: 22,
+      };
+      sound.playOrderPop();
+    }
+  }
+}
+
+export function settleBossKira(state: GameState, tableUid: string): boolean {
+  const table = state.furniture.find((f) => f.uid === tableUid);
+  if (!table || !table.billReady) return false;
+  const bonus = table.billAmount ?? 8;
+  table.billReady = false;
+  table.billAmount = 0;
+  table.billTimer = 0;
+  state.rm += bonus;
+  state.stats.rm_earned += bonus;
+  spawnFloatingText(state, table.tx, table.ty, `🧮 KIRA 0.5s! +RM ${bonus}`, '#FDE047', 1.18);
+  spawnParticles(state, table.tx, table.ty, 'coin', 6);
+  sound.playCash();
+  return true;
+}
+
+export function resolveDoublePark(state: GameState): boolean {
+  if (!state.doublePark) return false;
+  const plate = state.doublePark.plate;
+  state.doublePark = null;
+  state.nextDoubleParkIn = 52 + Math.random() * 24;
+  state.rm += 35;
+  state.stats.rm_earned += 35;
+  state.popularity = Math.min(50, state.popularity + 1.2);
+  const mid = Math.floor(state.gridSize / 2);
+  spawnFloatingText(state, mid, state.gridSize + 1, `📢 ${plate} ALIH! +RM 35`, '#7CE8C8', 1.22);
+  spawnParticles(state, mid, state.gridSize + 1, 'sparkle', 10);
+  sound.playLevelUp();
+  return true;
+}
+
+export function triggerBolaGoalCheer(state: GameState): boolean {
+  if ((state.bolaGoalTimer ?? 0) <= 0) return false;
+  state.bolaGoalTimer = 0;
+  state.rm += 65;
+  state.stats.rm_earned += 65;
+  if (state.feverTimer <= 0) {
+    state.feverMeter = Math.min(100, state.feverMeter + 22);
+  }
+  const mid = Math.floor(state.gridSize / 2);
+  spawnFloatingText(state, mid, mid, '⚽ GOOOAL!! +RM 65 & +22% FEVER!', '#FFE169', 1.38);
+  spawnParticles(state, mid, mid, 'coin', 16);
+  spawnParticles(state, mid - 1, mid, 'sparkle', 12);
+  for (const c of state.customers) {
+    c.bubbleText = 'GOOOAL!! 🇲🇾🔥';
+    c.bubbleTimer = 3.0;
+    c.patience = Math.min(100, c.patience + 25);
+  }
+  sound.playGoalCheer();
+  return true;
+}
+
+export function interactPeddler(state: GameState): { ok: boolean; msg: string } {
+  const p = state.peddler;
+  if (!p || p.bought) return { ok: false, msg: 'Already visited!' };
+  if (p.kind === 'abang_tisu') {
+    if (state.rm < 5) return { ok: false, msg: 'Need RM 5 for Abang Tisu!' };
+    state.rm -= 5;
+    p.bought = true;
+    p.stayTimer = 3;
+    p.bubbleText = 'Terima kasih boss! Murah rezeki! 🙏';
+    state.karmaAuraTimer = 60;
+    spawnFloatingText(state, p.x, p.y, '🙏 KARMA AURA +15% RM (60s)!', '#FDE047', 1.18);
+    spawnParticles(state, p.x, p.y, 'heart', 10);
+    sound.playLevelUp();
+    return { ok: true, msg: '🙏 Bought tissue from Abang Tisu! +15% RM Karma Aura for 60s!' };
+  } else {
+    if (state.rm < 25) return { ok: false, msg: 'Need RM 25 for Mak Cik Karipap basket!' };
+    state.rm -= 25;
+    p.bought = true;
+    p.stayTimer = 3;
+    p.bubbleText = 'Karipap segar siap di kaunter! 🥟';
+    state.karipapStock = (state.karipapStock ?? 0) + 8;
+    spawnFloatingText(state, p.x, p.y, '🥟 +8 KARIPAP STOCKED!', '#FBBF24', 1.18);
+    spawnParticles(state, p.x, p.y, 'sparkle', 10);
+    sound.playCrate();
+    return { ok: true, msg: '🥟 Stocked +8 Grab-and-Go Karipap (auto-sells for RM 9 each)!' };
+  }
+}
+
+export function swatFly(state: GameState, flyId: string): boolean {
+  const idx = (state.flies ?? []).findIndex((fl) => fl.id === flyId);
+  if (idx === -1) return false;
+  const fl = state.flies[idx];
+  state.flies.splice(idx, 1);
+  state.rm += 3;
+  state.stats.rm_earned += 3;
+  spawnFloatingText(state, fl.tx, fl.ty, '💥 SWAT! +RM 3', '#FCA5A5', 1.05);
+  spawnParticles(state, fl.tx, fl.ty, 'sparkle', 6);
+  sound.playSwat();
+  return true;
+}
+
+export function completeRotiShow(state: GameState, tosses: number): number {
+  state.rotiShow = null;
+  state.nextRotiShowIn = 42 + Math.random() * 20;
+  const reward = Math.max(20, tosses * 24);
+  state.rm += reward;
+  state.stats.rm_earned += reward;
+  if (state.feverTimer <= 0) {
+    state.feverMeter = Math.min(100, state.feverMeter + tosses * 5);
+  }
+  const mid = Math.floor(state.gridSize / 2);
+  spawnFloatingText(state, mid, mid, `🥞 ROTI TERBANG ${tosses}×! +RM ${reward}!`, '#FDE047', 1.32);
+  spawnParticles(state, mid, mid, 'coin', 14);
+  sound.playLevelUp();
+  return reward;
+}
+
+export function completeKuahOrder(state: GameState, matched: number): number {
+  state.kuahOrder = null;
+  state.nextKuahOrderIn = 44 + Math.random() * 20;
+  const reward = matched >= 3 ? 95 : matched === 2 ? 55 : 25;
+  state.rm += reward;
+  state.stats.rm_earned += reward;
+  if (state.feverTimer <= 0) {
+    state.feverMeter = Math.min(100, state.feverMeter + (matched >= 3 ? 25 : 10));
+  }
+  const mid = Math.floor(state.gridSize / 2);
+  spawnFloatingText(
+    state,
+    mid,
+    mid,
+    matched >= 3 ? `🍛 KUAH BANJIR PADU! +RM ${reward}!` : `🍛 Kuah Campur! +RM ${reward}`,
+    '#FB923C',
+    1.3
+  );
+  spawnParticles(state, mid, mid, 'coin', 12);
+  sound.playLevelUp();
+  return reward;
 }
