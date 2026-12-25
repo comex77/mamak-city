@@ -29,7 +29,9 @@ import {
   boostStaffWithDrink,
   canPlaceFurnitureAt,
   collectCrate,
+  feedOyen,
   grantXp,
+  petOyen,
   spawnFloatingText,
   spawnParticles,
   stepSimulation,
@@ -346,6 +348,13 @@ export function App() {
       return;
     }
 
+    if (hit.kind === 'oyen') {
+      petOyen(state);
+      setSelected({ kind: 'oyen' });
+      forceUi();
+      return;
+    }
+
     if (hit.kind === 'furniture') {
       const f = state.furniture.find((item) => item.uid === hit.uid);
       if (f) {
@@ -565,6 +574,34 @@ export function App() {
     forceUi();
   };
 
+  const handleUnlockKakiLima = () => {
+    const state = stateRef.current;
+    if (state.kakiLimaUnlocked || state.rm < 150) return;
+    state.rm -= 150;
+    state.kakiLimaUnlocked = true;
+    const mid = Math.floor(state.gridSize / 2);
+    spawnFloatingText(state, mid, state.gridSize, '🌙 KAKI LIMA OPEN! +30% Night Tips!', '#FFE169', 1.2);
+    spawnParticles(state, mid, state.gridSize, 'sparkle', 14);
+    sound.playLevelUp();
+    saveGameState(state);
+    showToast('Permit Kaki Lima approved! Place tables & chairs outside! 🌙');
+    forceUi();
+  };
+
+  const handleUnlockCanopy = () => {
+    const state = stateRef.current;
+    if (!state.kakiLimaUnlocked || state.canopyUnlocked || state.rm < 220) return;
+    state.rm -= 220;
+    state.canopyUnlocked = true;
+    const mid = Math.floor(state.gridSize / 2);
+    spawnFloatingText(state, mid, state.gridSize, '⛺ KHEMAH KANOPI INSTALLED!', '#7CE8C8', 1.2);
+    spawnParticles(state, mid, state.gridSize, 'sparkle', 14);
+    sound.playLevelUp();
+    saveGameState(state);
+    showToast('Khemah Kanopi installed — outdoor seats stay dry during Hujan Lebat! ⛺');
+    forceUi();
+  };
+
   const handleStartMoveFurniture = (uid: string) => {
     const f = stateRef.current.furniture.find((item) => item.uid === uid);
     if (!f) return;
@@ -742,6 +779,19 @@ export function App() {
                 triggerManualClean(state, uid);
                 forceUi();
               }}
+              onPetOyen={() => {
+                petOyen(state);
+                forceUi();
+              }}
+              onFeedOyen={() => {
+                if (feedOyen(state)) {
+                  saveGameState(state);
+                  showToast('🐈 Kucing Oyen loved the Ikan Bilis! +20% Tips for 30s!');
+                  forceUi();
+                } else {
+                  showToast('Need RM 5 for Ikan Bilis!');
+                }
+              }}
             />
           )}
 
@@ -764,6 +814,8 @@ export function App() {
               }}
               onSelectFloorTheme={handleSelectFloorTheme}
               onExpandShop={handleExpandShop}
+              onUnlockKakiLima={handleUnlockKakiLima}
+              onUnlockCanopy={handleUnlockCanopy}
             />
           ) : (
             <BottomDock

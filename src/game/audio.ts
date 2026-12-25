@@ -199,6 +199,59 @@ class SoundEngine {
       osc.stop(t + 0.17);
     });
   }
+
+  public playMeow() {
+    const ctx = this.ensureContext();
+    if (!ctx) return;
+    const now = ctx.currentTime;
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(620, now);
+    osc.frequency.exponentialRampToValueAtTime(880, now + 0.09);
+    osc.frequency.exponentialRampToValueAtTime(510, now + 0.28);
+    gain.gain.setValueAtTime(0.001, now);
+    gain.gain.linearRampToValueAtTime(0.1, now + 0.04);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.29);
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+    osc.start(now);
+    osc.stop(now + 0.3);
+  }
+
+  public playStamp(isGood: boolean) {
+    const ctx = this.ensureContext();
+    if (!ctx) return;
+    const now = ctx.currentTime;
+    // Stamp thud
+    const thud = ctx.createOscillator();
+    const tGain = ctx.createGain();
+    thud.type = 'sine';
+    thud.frequency.setValueAtTime(160, now);
+    thud.frequency.exponentialRampToValueAtTime(55, now + 0.09);
+    tGain.gain.setValueAtTime(0.16, now);
+    tGain.gain.exponentialRampToValueAtTime(0.001, now + 0.1);
+    thud.connect(tGain);
+    tGain.connect(ctx.destination);
+    thud.start(now);
+    thud.stop(now + 0.11);
+
+    // Grade chime
+    const notes = isGood ? [587.33, 880, 1174.66] : [392, 311.13];
+    notes.forEach((f, i) => {
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = 'triangle';
+      const t = now + 0.09 + i * 0.08;
+      osc.frequency.setValueAtTime(f, t);
+      gain.gain.setValueAtTime(0.1, t);
+      gain.gain.exponentialRampToValueAtTime(0.001, t + 0.22);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(t);
+      osc.stop(t + 0.24);
+    });
+  }
 }
 
 export const sound = new SoundEngine();

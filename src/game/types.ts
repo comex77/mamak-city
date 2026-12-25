@@ -271,6 +271,46 @@ export interface OfflineSummary {
   bonusAmount: number;
 }
 
+export type DayPhase = 'pagi' | 'tengah_hari' | 'malam' | 'supper';
+
+export type HygieneGrade = 'none' | 'A' | 'B' | 'C';
+
+export interface OyenCatState {
+  x: number;
+  y: number;
+  path: Array<{ tx: number; ty: number }>;
+  state: 'entering' | 'hanging_out' | 'leaving';
+  stayTimer: number;
+  petted: boolean;
+  fed: boolean;
+  bubbleText: string | null;
+  bubbleTimer: number;
+  animPhase: number;
+  facing: number;
+}
+
+export interface InspectorState {
+  phase: 'warning' | 'entering' | 'inspecting' | 'leaving';
+  countdown: number;
+  x: number;
+  y: number;
+  path: Array<{ tx: number; ty: number }>;
+  inspectTimer: number;
+  bubbleText: string | null;
+  animPhase: number;
+  facing: number;
+}
+
+export interface StreetVehicle {
+  id: string;
+  kind: 'kapcai' | 'myvi';
+  lane: 0 | 1;
+  pos: number; // along tx axis (-3 .. gridSize + 3)
+  speed: number;
+  color: string;
+  dir: 1 | -1;
+}
+
 export interface GameState {
   shopName: string;
   rm: number;
@@ -283,6 +323,18 @@ export interface GameState {
   cleanliness: number; // 0 .. 100
   feverMeter: number; // 0 .. 100
   feverTimer: number; // > 0 when Teh Tarik Fever is active
+  // v2 Malaysian Atmosphere & Life
+  timeOfDay: number; // 0..240 seconds (4-minute Malaysian day)
+  kakiLimaUnlocked: boolean;
+  canopyUnlocked: boolean;
+  hygieneGrade: HygieneGrade;
+  oyen: OyenCatState | null;
+  nextOyenIn: number;
+  oyenAuraTimer: number;
+  inspector: InspectorState | null;
+  nextInspectionIn: number;
+  vehicles: StreetVehicle[];
+  nextVehicleIn: number;
   activeMenu: Record<DishCategory, string>;
   unlockedDishes: string[];
   dishLevels: Record<string, number>; // dishId -> 1..10
@@ -310,4 +362,5 @@ export type SelectedEntity =
   | { kind: 'furniture'; uid: string }
   | { kind: 'staff'; uid: string }
   | { kind: 'customer'; uid: string }
+  | { kind: 'oyen' }
   | null;

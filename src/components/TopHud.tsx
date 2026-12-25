@@ -1,4 +1,5 @@
 import { FastForward, Settings, Sparkles, Star, Volume2, VolumeX } from 'lucide-react';
+import { getDayPhaseInfo } from '../game/simulation';
 import type { GameState } from '../game/types';
 
 interface TopHudProps {
@@ -19,6 +20,8 @@ export function TopHud({
   const xpPct = Math.min(100, Math.round((state.xp / Math.max(1, state.xpToNext)) * 100));
   const feverReady = state.feverMeter >= 100 && state.feverTimer <= 0;
   const feverActive = state.feverTimer > 0;
+  const day = getDayPhaseInfo(state.timeOfDay);
+  const inspWarning = state.inspector?.phase === 'warning';
 
   return (
     <>
@@ -54,7 +57,32 @@ export function TopHud({
           >
             <Sparkles size={15} color={state.cleanliness >= 70 ? '#1f6f5f' : '#c23b2b'} />
             <span>{Math.round(state.cleanliness)}%</span>
+            {state.hygieneGrade !== 'none' && (
+              <span className={`grade-badge grade-${state.hygieneGrade}`}>
+                GRED {state.hygieneGrade}
+              </span>
+            )}
           </div>
+
+          <div
+            className={`hud-pill time-pill ${day.isNight ? 'night-pill' : ''}`}
+            id="hud-time"
+            title={`${day.label}: ${day.bonusText}`}
+          >
+            <span>{day.emoji}</span>
+            <span>{day.label}</span>
+          </div>
+
+          {state.oyenAuraTimer > 0 && (
+            <div
+              className="hud-pill oyen-pill"
+              id="hud-oyen-aura"
+              title="Kucing Oyen Purr Aura: +20% Tips & Popularity!"
+            >
+              <span>🐈 +20%</span>
+              <span className="sub-val">{Math.ceil(state.oyenAuraTimer)}s</span>
+            </div>
+          )}
         </div>
 
         <div className="hud-group">
@@ -109,19 +137,35 @@ export function TopHud({
         </div>
       </header>
 
-      {state.activeEvent && (
+      {/* DBKL Inspector Warning takes priority over regular event banner */}
+      {inspWarning && state.inspector ? (
         <div
           className="event-banner"
-          id="active-event-banner"
-          style={{ borderColor: state.activeEvent.accentColor }}
+          id="dbkl-warning-banner"
+          style={{ borderColor: '#ef4444', background: 'rgba(127, 29, 29, 0.95)' }}
         >
-          <span className="event-banner-emoji">{state.activeEvent.emoji}</span>
+          <span className="event-banner-emoji">🚨</span>
           <div className="event-banner-text">
-            <strong>{state.activeEvent.title}</strong>
-            <span>{state.activeEvent.subtitle}</span>
+            <strong>DBKL Hygiene Spot Check Incoming!</strong>
+            <span>Tap dirty tables &amp; Tandas fast! Keep ≥85% for GRED A (+15% Tips &amp; RM 60)!</span>
           </div>
-          <span className="event-timer">{Math.ceil(state.activeEvent.remaining)}s</span>
+          <span className="event-timer">{Math.ceil(state.inspector.countdown)}s</span>
         </div>
+      ) : (
+        state.activeEvent && (
+          <div
+            className="event-banner"
+            id="active-event-banner"
+            style={{ borderColor: state.activeEvent.accentColor }}
+          >
+            <span className="event-banner-emoji">{state.activeEvent.emoji}</span>
+            <div className="event-banner-text">
+              <strong>{state.activeEvent.title}</strong>
+              <span>{state.activeEvent.subtitle}</span>
+            </div>
+            <span className="event-timer">{Math.ceil(state.activeEvent.remaining)}s</span>
+          </div>
+        )
       )}
     </>
   );

@@ -17,6 +17,10 @@ export function getEntranceTile(gridSize: number): TileCoord {
   return { tx: Math.floor(gridSize / 2), ty: gridSize - 1 };
 }
 
+export function getSidewalkEntranceTile(gridSize: number): TileCoord {
+  return { tx: Math.floor(gridSize / 2), ty: gridSize };
+}
+
 export function buildBlockedSet(furniture: PlacedFurniture[]): Set<string> {
   const blocked = new Set<string>();
   for (const item of furniture) {
@@ -33,9 +37,11 @@ export function isTileWalkable(
   ty: number,
   gridSize: number,
   blocked: Set<string>,
-  allowTarget?: TileCoord
+  allowTarget?: TileCoord,
+  allowKakiLima = false
 ): boolean {
-  if (tx < 0 || ty < 0 || tx >= gridSize || ty >= gridSize) return false;
+  const maxY = allowKakiLima ? gridSize + 1 : gridSize;
+  if (tx < 0 || ty < 0 || tx >= gridSize || ty >= maxY) return false;
   if (allowTarget && tx === allowTarget.tx && ty === allowTarget.ty) return true;
   return !blocked.has(`${tx},${ty}`);
 }
@@ -45,20 +51,23 @@ export function findPath(
   goal: TileCoord,
   gridSize: number,
   blocked: Set<string>,
-  adjacentToGoal = false
+  adjacentToGoal = false,
+  allowKakiLima = false
 ): TileCoord[] {
-  const clamp = (v: number) => Math.max(0, Math.min(gridSize - 1, v));
-  const sx = clamp(Math.round(start.tx));
-  const sy = clamp(Math.round(start.ty));
-  const gx = clamp(Math.round(goal.tx));
-  const gy = clamp(Math.round(goal.ty));
+  const maxY = allowKakiLima ? gridSize + 1 : gridSize;
+  const clampX = (v: number) => Math.max(0, Math.min(gridSize - 1, v));
+  const clampY = (v: number) => Math.max(0, Math.min(maxY - 1, v));
+  const sx = clampX(Math.round(start.tx));
+  const sy = clampY(Math.round(start.ty));
+  const gx = clampX(Math.round(goal.tx));
+  const gy = clampY(Math.round(goal.ty));
 
   const targetTiles: TileCoord[] = [];
   if (adjacentToGoal) {
     for (const d of DIRS) {
       const nx = gx + d.tx;
       const ny = gy + d.ty;
-      if (isTileWalkable(nx, ny, gridSize, blocked)) {
+      if (isTileWalkable(nx, ny, gridSize, blocked, undefined, allowKakiLima)) {
         targetTiles.push({ tx: nx, ty: ny });
       }
     }
@@ -116,7 +125,7 @@ export function findPath(
       const nKey = `${nx},${ny}`;
       if (closed.has(nKey)) continue;
       const allowTarget = !adjacentToGoal ? { tx: gx, ty: gy } : undefined;
-      if (!isTileWalkable(nx, ny, gridSize, blocked, allowTarget)) continue;
+      if (!isTileWalkable(nx, ny, gridSize, blocked, allowTarget, allowKakiLima)) continue;
 
       const tentativeG = current.g + 1;
       const prevG = gScore.get(nKey);
@@ -154,4 +163,17 @@ export function isTable(defId: string): boolean {
 
 export function isStove(defId: string): boolean {
   return defId === 'wok_stove' || defId === 'roti_griddle' || defId === 'teh_station';
+}
+
+export function isAllowedOnKakiLima(defId: string): boolean {
+  return (
+    defId === 'plastic_table' ||
+    defId === 'marble_table' ||
+    defId === 'plastic_chair' ||
+    defId === 'kopitiam_chair' ||
+    defId === 'stand_fan' ||
+    defId === 'bougainvillea' ||
+    defId === 'neon_sign' ||
+    defId === 'staff_bench'
+  );
 }

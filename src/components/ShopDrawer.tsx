@@ -11,6 +11,8 @@ interface ShopDrawerProps {
   onClose: () => void;
   onSelectFloorTheme: (themeId: FloorThemeId, cost: number) => void;
   onExpandShop: (size: number, cost: number) => void;
+  onUnlockKakiLima: () => void;
+  onUnlockCanopy: () => void;
 }
 
 type BuildTab = FurnitureCategory | 'floor' | 'expand';
@@ -21,7 +23,7 @@ const TABS: Array<{ id: BuildTab; label: string }> = [
   { id: 'utility', label: '🚻 Utility' },
   { id: 'decor', label: '🏮 Decor' },
   { id: 'floor', label: '🧱 Tiles' },
-  { id: 'expand', label: '📐 Expand' },
+  { id: 'expand', label: '📐 Expand & Kaki Lima' },
 ];
 
 export function ShopDrawer({
@@ -32,6 +34,8 @@ export function ShopDrawer({
   onClose,
   onSelectFloorTheme,
   onExpandShop,
+  onUnlockKakiLima,
+  onUnlockCanopy,
 }: ShopDrawerProps) {
   const [tab, setTab] = useState<BuildTab>('decor');
 
@@ -44,6 +48,7 @@ export function ShopDrawer({
           {TABS.map((t) => (
             <button
               key={t.id}
+              id={`build-tab-${t.id}`}
               className={`tab-pill ${tab === t.id ? 'active' : ''}`}
               onClick={() => setTab(t.id)}
             >
@@ -120,6 +125,56 @@ export function ShopDrawer({
         </div>
       ) : tab === 'expand' ? (
         <div className="build-items-row">
+          {/* Permit Kaki Lima Outdoor Seating */}
+          <button
+            id="btn-unlock-kakilima"
+            className={`build-card ${state.kakiLimaUnlocked ? 'selected' : ''} ${
+              !state.kakiLimaUnlocked && state.rm < 150 ? 'locked' : ''
+            }`}
+            disabled={state.kakiLimaUnlocked || state.rm < 150}
+            onClick={onUnlockKakiLima}
+            style={{ minWidth: 195, maxWidth: 210 }}
+          >
+            <div className="build-card-top">
+              <div className="build-card-title">🌙 Permit Kaki Lima</div>
+            </div>
+            <div className="build-card-sub">
+              Unlock outdoor sidewalk seating with warm string lights! +30% Tips at Malam &amp; Supper!
+            </div>
+            <div className="build-card-foot">
+              <span className="price-tag">
+                {state.kakiLimaUnlocked ? '✅ Open!' : 'RM 150'}
+              </span>
+              <span className="pop-tag">+30% Night</span>
+            </div>
+          </button>
+
+          {/* Khemah Kanopi Rain Awning */}
+          <button
+            id="btn-unlock-canopy"
+            className={`build-card ${state.canopyUnlocked ? 'selected' : ''} ${
+              !state.canopyUnlocked && (!state.kakiLimaUnlocked || state.rm < 220) ? 'locked' : ''
+            }`}
+            disabled={state.canopyUnlocked || !state.kakiLimaUnlocked || state.rm < 220}
+            onClick={onUnlockCanopy}
+            style={{ minWidth: 195, maxWidth: 210 }}
+          >
+            <div className="build-card-top">
+              <div className="build-card-title">⛺ Khemah Kanopi</div>
+            </div>
+            <div className="build-card-sub">
+              {state.kakiLimaUnlocked
+                ? 'Striped Mamak awning keeps outdoor Kaki Lima seats dry & open during Hujan Lebat!'
+                : 'Requires Permit Kaki Lima first.'}
+            </div>
+            <div className="build-card-foot">
+              <span className="price-tag">
+                {state.canopyUnlocked ? '✅ Installed' : 'RM 220'}
+              </span>
+              <span className="pop-tag">Rainproof</span>
+            </div>
+          </button>
+
           {EXPANSION_TIERS.map((tier) => {
             const owned = state.gridSize >= tier.size;
             const isNext = tier.size === state.gridSize + 2;

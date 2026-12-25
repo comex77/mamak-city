@@ -184,6 +184,42 @@ h3,
   color: var(--text-muted);
 }
 
+.grade-badge {
+  font-family: 'Fredoka', sans-serif;
+  font-size: 11px;
+  font-weight: 700;
+  padding: 2px 7px;
+  border-radius: 99px;
+  margin-left: 2px;
+}
+
+.grade-A {
+  background: #166534;
+  color: #fef08a;
+}
+
+.grade-B {
+  background: #b45309;
+  color: #fef3c7;
+}
+
+.grade-C {
+  background: #991b1b;
+  color: #fee2e2;
+}
+
+.time-pill.night-pill {
+  background: linear-gradient(180deg, #24304d 0%, #161d30 100%);
+  border-color: #4f6491;
+  color: #ffedb3;
+}
+
+.oyen-pill {
+  background: linear-gradient(180deg, #fff1d6 0%, #ffd599 100%);
+  border-color: #c7741a;
+  color: #5c2d06;
+}
+
 .fever-btn {
   position: relative;
   display: flex;

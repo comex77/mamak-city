@@ -14,6 +14,8 @@ interface EntityPopoverProps {
   onSellFurniture: (uid: string) => void;
   onWokBoost: (uid: string) => void;
   onManualClean: (uid: string) => void;
+  onPetOyen: () => void;
+  onFeedOyen: () => void;
 }
 
 export function EntityPopover({
@@ -27,8 +29,44 @@ export function EntityPopover({
   onSellFurniture,
   onWokBoost,
   onManualClean,
+  onPetOyen,
+  onFeedOyen,
 }: EntityPopoverProps) {
   if (!selected) return null;
+
+  if (selected.kind === 'oyen') {
+    const oyen = state.oyen;
+    if (!oyen) return null;
+    return (
+      <div className="entity-popover" id="entity-popover">
+        <div className="entity-info">
+          <strong>🐈 Kucing Oyen</strong>
+          <span>
+            {oyen.fed
+              ? 'Happy & full! Purr Aura (+20% Tips) active!'
+              : 'Wandering street celebrity — feed Ikan Bilis for +20% Tips & a free Ingredient!'}
+          </span>
+        </div>
+        <div className="entity-actions">
+          <button className="btn btn-ghost btn-sm" onClick={onPetOyen}>
+            ❤️ Pet Oyen (Free)
+          </button>
+          {!oyen.fed && (
+            <button
+              className="btn btn-warm btn-sm"
+              disabled={state.rm < 5}
+              onClick={onFeedOyen}
+            >
+              🐟 Feed Ikan Bilis (RM 5)
+            </button>
+          )}
+          <button className="btn btn-ghost btn-sm" onClick={onDismiss} aria-label="Close">
+            <X size={14} />
+          </button>
+        </div>
+      </div>
+    );
+  }
 
   if (selected.kind === 'staff') {
     const staff = state.staff.find((s) => s.uid === selected.uid);

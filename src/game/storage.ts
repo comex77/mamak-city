@@ -191,6 +191,17 @@ export function createInitialState(options?: {
     cleanliness: 100,
     feverMeter: preset === 'mamak_24jam' ? 45 : 20,
     feverTimer: 0,
+    timeOfDay: preset === 'mamak_24jam' ? 132 : 12, // 24-Jam Mamak starts at Malam dusk, others at golden Pagi!
+    kakiLimaUnlocked: false,
+    canopyUnlocked: false,
+    hygieneGrade: 'none',
+    oyen: null,
+    nextOyenIn: 20,
+    oyenAuraTimer: 0,
+    inspector: null,
+    nextInspectionIn: 62,
+    vehicles: [],
+    nextVehicleIn: 2.2,
     activeMenu: {
       starter: 'roti_canai',
       main: 'nasi_lemak',
@@ -259,6 +270,9 @@ export function saveGameState(state: GameState): void {
       floatingTexts: [],
       particles: [],
       crates: [],
+      oyen: null,
+      inspector: null,
+      vehicles: [],
       lastSavedAt: Date.now(),
     };
     localStorage.setItem(SAVE_KEY, JSON.stringify(payload));
@@ -285,6 +299,12 @@ export function loadGameState(): { state: GameState; offline: OfflineSummary | n
       floatingTexts: [],
       particles: [],
       crates: [],
+      oyen: null,
+      inspector: null,
+      vehicles: [],
+      nextOyenIn: 24,
+      nextInspectionIn: 68,
+      nextVehicleIn: 2.0,
       spawnTimer: 1.0,
     };
 

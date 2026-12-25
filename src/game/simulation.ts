@@ -14,6 +14,8 @@ import {
   findPath,
   getAdjacentTable,
   getEntranceTile,
+  getSidewalkEntranceTile,
+  isAllowedOnKakiLima,
   isChair,
   isStove,
   isTable,
@@ -22,6 +24,7 @@ import { makeUid } from './storage';
 import type {
   Customer,
   CustomerArchetype,
+  DayPhase,
   DishCategory,
   EventType,
   GameState,
@@ -31,6 +34,52 @@ import type {
 
 function pick<T>(arr: T[]): T {
   return arr[Math.floor(Math.random() * arr.length)];
+}
+
+export const DAY_CYCLE_SECONDS = 240; // 4-minute full Malaysian day
+
+export function getDayPhaseInfo(timeOfDay: number): {
+  phase: DayPhase;
+  label: string;
+  emoji: string;
+  bonusText: string;
+  isNight: boolean;
+} {
+  const t = ((timeOfDay % DAY_CYCLE_SECONDS) + DAY_CYCLE_SECONDS) % DAY_CYCLE_SECONDS;
+  if (t < 60) {
+    return {
+      phase: 'pagi',
+      label: 'Pagi',
+      emoji: '🌅',
+      bonusText: '+20% Starter & Drinks',
+      isNight: false,
+    };
+  }
+  if (t < 120) {
+    return {
+      phase: 'tengah_hari',
+      label: 'Tengah Hari',
+      emoji: '☀️',
+      bonusText: '+20% Main Dishes',
+      isNight: false,
+    };
+  }
+  if (t < 180) {
+    return {
+      phase: 'malam',
+      label: 'Malam',
+      emoji: '🌆',
+      bonusText: '+25% Dessert & Drinks · +30% Kaki Lima',
+      isNight: true,
+    };
+  }
+  return {
+    phase: 'supper',
+    label: 'Supper 2AM',
+    emoji: '🌙',
+    bonusText: '+25% All Dishes · +30% Kaki Lima',
+    isNight: true,
+  };
 }
 
 export function spawnFloatingText(
@@ -97,7 +146,6 @@ export function grantXp(state: GameState, amount: number) {
     state.rm += bonusRm;
     state.stats.rm_earned += bonusRm;
 
-    // Bonus ingredient gift on level up
     const ingA = pick(INGREDIENT_LIST).id;
     const ingB = pick(INGREDIENT_LIST).id;
     state.ingredients[ingA] = (state.ingredients[ingA] ?? 0) + 2;
@@ -111,7 +159,6 @@ export function grantXp(state: GameState, amount: number) {
 }
 
 export function computeMetrics(state: GameState) {
-  // Cleanliness: penalize dirty tables and toilet dirt
   let penalty = 0;
   let decorPop = 0;
   for (const item of state.furniture) {
@@ -122,25 +169,32 @@ export function computeMetrics(state: GameState) {
       penalty += ((item.dirtLevel ?? 0) - 40) * 0.45;
     }
   }
+  if (state.kakiLimaUnlocked) decorPop += 2.2;
+  if (state.canopyUnlocked) decorPop += 1.8;
+
   const targetClean = Math.max(15, Math.min(100, Math.round(100 - penalty)));
   state.cleanliness += (targetClean - state.cleanliness) * 0.08;
 
-  // Target baseline popularity from decor + average dish level + cleanliness
   const menuLevels = Object.values(state.activeMenu).map((id) => state.dishLevels[id] ?? 1);
   const avgDishLv = menuLevels.reduce((a, b) => a + b, 0) / Math.max(1, menuLevels.length);
   const basePop = 8 + Math.min(28, decorPop * 0.72) + (avgDishLv - 1) * 1.4;
   const hygieneMod = state.cleanliness < 55 ? -((55 - state.cleanliness) * 0.14) : 1.5;
-  const targetPop = Math.max(3, Math.min(50, basePop + hygieneMod));
-  // Smooth drift toward structural popularity while keeping service wins/losses impactful
+  const gradeBonus = state.hygieneGrade === 'A' ? 2.0 : state.hygieneGrade === 'C' ? -1.5 : 0;
+  const oyenBonus = state.oyenAuraTimer > 0 ? 2.5 : 0;
+  const targetPop = Math.max(3, Math.min(50, basePop + hygieneMod + gradeBonus + oyenBonus));
+
   state.popularity += (targetPop - state.popularity) * 0.002;
   state.popularity = Math.max(1.0, Math.min(50.0, state.popularity));
 }
 
 function getAvailableSeats(state: GameState): Array<{ chair: PlacedFurniture; table: PlacedFurniture }> {
+  const isRaining = state.activeEvent?.type === 'hujan_lebat';
   const seats: Array<{ chair: PlacedFurniture; table: PlacedFurniture }> = [];
   for (const item of state.furniture) {
     if (!isChair(item.defId)) continue;
     if (item.occupiedBy || item.reservedBy) continue;
+    // Pause outdoor Kaki Lima seating during Hujan Lebat unless Khemah Kanopi is unlocked!
+    if (item.ty >= state.gridSize && isRaining && !state.canopyUnlocked) continue;
     const table = getAdjacentTable(item, state.furniture);
     if (!table || table.dirty) continue;
     seats.push({ chair: item, table });
@@ -149,6 +203,7 @@ function getAvailableSeats(state: GameState): Array<{ chair: PlacedFurniture; ta
 }
 
 function pickCustomerArchetype(state: GameState): CustomerArchetype {
+  const day = getDayPhaseInfo(state.timeOfDay);
   if (state.activeEvent?.type === 'bola_match' && Math.random() < 0.55) {
     return 'bola_fan';
   }
@@ -157,6 +212,12 @@ function pickCustomerArchetype(state: GameState): CustomerArchetype {
   }
   if (state.activeEvent?.type === 'lunch_rush' && Math.random() < 0.55) {
     return Math.random() < 0.5 ? 'office' : 'rider';
+  }
+  if (day.phase === 'supper' && Math.random() < 0.45) {
+    return Math.random() < 0.5 ? 'bola_fan' : 'student';
+  }
+  if (day.phase === 'pagi' && Math.random() < 0.45) {
+    return Math.random() < 0.5 ? 'uncle' : 'aunty';
   }
   const pool: CustomerArchetype[] = ['uncle', 'aunty', 'rider', 'student', 'office', 'bola_fan'];
   if (state.popularity >= 18 && Math.random() < 0.07) return 'blogger';
@@ -167,21 +228,42 @@ function spawnCustomer(state: GameState, blocked: Set<string>) {
   const seats = getAvailableSeats(state);
   if (seats.length === 0) return;
 
-  const entrance = getEntranceTile(state.gridSize);
-  const chosen = pick(seats);
-  const path = findPath(entrance, { tx: chosen.chair.tx, ty: chosen.chair.ty }, state.gridSize, blocked, false);
-  if (path.length === 0 && !(entrance.tx === chosen.chair.tx && entrance.ty === chosen.chair.ty)) {
+  const allowKL = state.kakiLimaUnlocked;
+  const startTile = allowKL ? getSidewalkEntranceTile(state.gridSize) : getEntranceTile(state.gridSize);
+  const day = getDayPhaseInfo(state.timeOfDay);
+
+  // At Malam/Supper, prefer Kaki Lima outdoor seats when available!
+  let chosen = pick(seats);
+  if (day.isNight) {
+    const outdoor = seats.filter((s) => s.chair.ty >= state.gridSize);
+    if (outdoor.length > 0 && Math.random() < 0.65) {
+      chosen = pick(outdoor);
+    }
+  }
+
+  const path = findPath(
+    startTile,
+    { tx: chosen.chair.tx, ty: chosen.chair.ty },
+    state.gridSize,
+    blocked,
+    false,
+    allowKL
+  );
+  if (path.length === 0 && !(startTile.tx === chosen.chair.tx && startTile.ty === chosen.chair.ty)) {
     return;
   }
 
   const archetype = pickCustomerArchetype(state);
   const info = CUSTOMER_ARCHETYPES[archetype];
 
-  // Pick a dish from the 4 active slots (bias towards hot drinks/comfort during Hujan Lebat)
   const categories: DishCategory[] = ['starter', 'main', 'dessert', 'drink'];
   let chosenCat = pick(categories);
   if (state.activeEvent?.type === 'hujan_lebat' && Math.random() < 0.5) {
     chosenCat = Math.random() < 0.6 ? 'drink' : 'main';
+  } else if (day.phase === 'pagi' && Math.random() < 0.5) {
+    chosenCat = Math.random() < 0.5 ? 'starter' : 'drink';
+  } else if (day.phase === 'tengah_hari' && Math.random() < 0.5) {
+    chosenCat = 'main';
   }
   const dishId = state.activeMenu[chosenCat] ?? 'nasi_lemak';
 
@@ -196,9 +278,9 @@ function spawnCustomer(state: GameState, blocked: Set<string>) {
     skinColor: pick(info.skinColors),
     hairColor: pick(info.hairColors),
     shirtColor: pick(info.shirtColors),
-    x: entrance.tx,
-    y: entrance.ty + 0.6,
-    path: [{ tx: entrance.tx, ty: entrance.ty }, ...path],
+    x: startTile.tx,
+    y: startTile.ty + 0.65,
+    path: [{ tx: startTile.tx, ty: startTile.ty }, ...path],
     state: 'entering',
     seatUid: chosen.chair.uid,
     tableUid: chosen.table.uid,
@@ -251,7 +333,9 @@ function moveAlongPath(
 }
 
 function updateCustomers(state: GameState, dt: number, blocked: Set<string>) {
-  const entrance = getEntranceTile(state.gridSize);
+  const allowKL = state.kakiLimaUnlocked;
+  const exitTile = allowKL ? getSidewalkEntranceTile(state.gridSize) : getEntranceTile(state.gridSize);
+  const day = getDayPhaseInfo(state.timeOfDay);
 
   for (let i = state.customers.length - 1; i >= 0; i--) {
     const c = state.customers[i];
@@ -269,7 +353,7 @@ function updateCustomers(state: GameState, dt: number, blocked: Set<string>) {
     if (c.state === 'entering') {
       if (!seat || !table) {
         c.state = 'leaving';
-        c.path = findPath({ tx: c.x, ty: c.y }, entrance, state.gridSize, blocked, false);
+        c.path = findPath({ tx: c.x, ty: c.y }, exitTile, state.gridSize, blocked, false, allowKL);
         continue;
       }
       const arrived = moveAlongPath(c, 2.35, dt);
@@ -279,7 +363,10 @@ function updateCustomers(state: GameState, dt: number, blocked: Set<string>) {
         seat.reservedBy = null;
         const dish = DISH_MAP[c.dishId];
         const info = CUSTOMER_ARCHETYPES[c.archetype];
-        c.bubbleText = pick(info.orderLines);
+        c.bubbleText =
+          seat.ty >= state.gridSize && day.isNight
+            ? 'Angin malam syok! Order satu!'
+            : pick(info.orderLines);
         c.bubbleEmoji = dish?.emoji ?? '🍛';
         c.bubbleTimer = 3.6;
         sound.playOrderPop();
@@ -287,10 +374,9 @@ function updateCustomers(state: GameState, dt: number, blocked: Set<string>) {
     } else if (c.state === 'seated_ordering' || c.state === 'waiting_food') {
       if (!seat || !table) {
         c.state = 'leaving';
-        c.path = findPath({ tx: c.x, ty: c.y }, entrance, state.gridSize, blocked, false);
+        c.path = findPath({ tx: c.x, ty: c.y }, exitTile, state.gridSize, blocked, false, allowKL);
         continue;
       }
-      // Patience drains gently (slower during Fever)
       const drainRate = (100 / c.maxPatience) * (state.feverTimer > 0 ? 0.5 : 1);
       c.patience = Math.max(0, c.patience - drainRate * dt);
 
@@ -302,7 +388,6 @@ function updateCustomers(state: GameState, dt: number, blocked: Set<string>) {
       }
 
       if (c.patience <= 0) {
-        // Walk out angry
         seat.occupiedBy = null;
         seat.reservedBy = null;
         c.seatUid = null;
@@ -313,7 +398,7 @@ function updateCustomers(state: GameState, dt: number, blocked: Set<string>) {
         c.bubbleTimer = 3.0;
         state.popularity = Math.max(1, state.popularity - 0.45);
         spawnFloatingText(state, c.x, c.y, '-0.5★ Slow!', '#FF6B6B', 0.95);
-        c.path = findPath({ tx: c.x, ty: c.y }, entrance, state.gridSize, blocked, false);
+        c.path = findPath({ tx: c.x, ty: c.y }, exitTile, state.gridSize, blocked, false, allowKL);
       }
     } else if (c.state === 'eating') {
       c.eatTimer += dt;
@@ -321,13 +406,12 @@ function updateCustomers(state: GameState, dt: number, blocked: Set<string>) {
         spawnParticles(state, table ? table.tx : c.x, table ? table.ty : c.y, 'steam', 1);
       }
       if (c.eatTimer >= c.eatDuration) {
-        // Pay RM, XP, tip, and finish meal!
+        const dish = DISH_MAP[c.dishId];
         const dishLv = state.dishLevels[c.dishId] ?? 1;
         let earnings = getDishPrice(c.dishId, dishLv);
         let xpGain = getDishXp(c.dishId, dishLv);
         const info = CUSTOMER_ARCHETYPES[c.archetype];
 
-        // Multipliers: patience tip, archetype, popularity, events, Fever!
         const patienceMult = 0.9 + (c.patience / 100) * 0.4;
         const popMult = 1 + state.popularity * 0.012;
         let eventMult = 1.0;
@@ -345,34 +429,75 @@ function updateCustomers(state: GameState, dt: number, blocked: Set<string>) {
           eventMult = 2.0;
           state.popularity = Math.min(50, state.popularity + 1.5);
         }
+
+        // Day/Night dish phase multiplier
+        let phaseMult = 1.0;
+        if (day.phase === 'pagi' && (dish?.category === 'starter' || dish?.category === 'drink')) {
+          phaseMult = 1.2;
+        } else if (day.phase === 'tengah_hari' && dish?.category === 'main') {
+          phaseMult = 1.2;
+        } else if (day.phase === 'malam' && (dish?.category === 'dessert' || dish?.category === 'drink')) {
+          phaseMult = 1.25;
+        } else if (day.phase === 'supper') {
+          phaseMult = 1.25;
+        }
+
+        // Kaki Lima Malam/Supper outdoor tip bonus (+30%)
+        const isOutdoorSeat = seat ? seat.ty >= state.gridSize : false;
+        const kakiLimaMult = isOutdoorSeat && day.isNight ? 1.3 : 1.0;
+
+        // DBKL Gred A (+15%) & Oyen Purr Aura (+20%) & Teh Tarik Fever (2x)
+        const gradeMult = state.hygieneGrade === 'A' ? 1.15 : 1.0;
+        const oyenMult = state.oyenAuraTimer > 0 ? 1.2 : 1.0;
         const feverMult = state.feverTimer > 0 ? 2.0 : 1.0;
 
-        earnings = Math.max(3, Math.round(earnings * patienceMult * info.tipBonus * popMult * eventMult * feverMult));
+        earnings = Math.max(
+          3,
+          Math.round(
+            earnings *
+              patienceMult *
+              info.tipBonus *
+              popMult *
+              eventMult *
+              phaseMult *
+              kakiLimaMult *
+              gradeMult *
+              oyenMult *
+              feverMult
+          )
+        );
 
         state.rm += earnings;
         state.stats.rm_earned += earnings;
         state.stats.dishes_served += 1;
         state.popularity = Math.min(50, state.popularity + (c.isVip ? 0.8 : 0.18));
 
-        // Charge Fever Meter
         if (state.feverTimer <= 0) {
           state.feverMeter = Math.min(100, state.feverMeter + (c.isVip ? 20 : 11));
         }
 
         grantXp(state, xpGain);
 
+        const suffix =
+          state.feverTimer > 0
+            ? ' 🔥'
+            : isOutdoorSeat && day.isNight
+            ? ' 🌙'
+            : state.oyenAuraTimer > 0
+            ? ' 🐈'
+            : '';
+
         spawnFloatingText(
           state,
           c.x,
           c.y,
-          `+RM ${earnings}${state.feverTimer > 0 ? ' 🔥' : ''}`,
+          `+RM ${earnings}${suffix}`,
           c.isVip ? '#FFE066' : '#A7F3A0',
           c.isVip ? 1.25 : 1.05
         );
         spawnParticles(state, c.x, c.y, 'coin', c.isVip ? 8 : 4);
         sound.playCash();
 
-        // Chance to drop a collectible Malaysian Ingredient Crate!
         if (Math.random() < (c.isVip ? 0.85 : 0.28) && state.crates.length < 5) {
           const dropIng = pick(INGREDIENT_LIST).id;
           state.crates.push({
@@ -386,7 +511,6 @@ function updateCustomers(state: GameState, dt: number, blocked: Set<string>) {
           });
         }
 
-        // Mark table dirty (chance 65%) and clear dish
         if (table) {
           table.servedDishId = null;
           if (Math.random() < 0.65) {
@@ -403,7 +527,6 @@ function updateCustomers(state: GameState, dt: number, blocked: Set<string>) {
         c.bubbleEmoji = '😋';
         c.bubbleTimer = 2.8;
 
-        // Maybe visit toilet?
         const freeToilet = state.furniture.find(
           (f) => f.defId === 'toilet' && !f.occupiedBy && !f.reservedBy
         );
@@ -413,7 +536,8 @@ function updateCustomers(state: GameState, dt: number, blocked: Set<string>) {
             { tx: freeToilet.tx, ty: freeToilet.ty },
             state.gridSize,
             blocked,
-            true
+            true,
+            allowKL
           );
           if (tPath.length > 0) {
             freeToilet.reservedBy = c.uid;
@@ -428,13 +552,13 @@ function updateCustomers(state: GameState, dt: number, blocked: Set<string>) {
         }
 
         c.state = 'leaving';
-        c.path = findPath({ tx: c.x, ty: c.y }, entrance, state.gridSize, blocked, false);
+        c.path = findPath({ tx: c.x, ty: c.y }, exitTile, state.gridSize, blocked, false, allowKL);
       }
     } else if (c.state === 'walking_toilet') {
       const toilet = state.furniture.find((f) => f.uid === c.toiletUid);
       if (!toilet) {
         c.state = 'leaving';
-        c.path = findPath({ tx: c.x, ty: c.y }, entrance, state.gridSize, blocked, false);
+        c.path = findPath({ tx: c.x, ty: c.y }, exitTile, state.gridSize, blocked, false, allowKL);
         continue;
       }
       const arrived = moveAlongPath(c, 2.5, dt);
@@ -460,7 +584,7 @@ function updateCustomers(state: GameState, dt: number, blocked: Set<string>) {
         }
         c.toiletUid = null;
         c.state = 'leaving';
-        c.path = findPath({ tx: c.x, ty: c.y }, entrance, state.gridSize, blocked, false);
+        c.path = findPath({ tx: c.x, ty: c.y }, exitTile, state.gridSize, blocked, false, allowKL);
       }
     } else if (c.state === 'leaving') {
       const arrived = moveAlongPath(c, 2.5, dt);
@@ -472,6 +596,8 @@ function updateCustomers(state: GameState, dt: number, blocked: Set<string>) {
 }
 
 function updateStaff(state: GameState, dt: number, blocked: Set<string>) {
+  const allowKL = state.kakiLimaUnlocked;
+
   for (const s of state.staff) {
     if (s.bubbleTimer > 0) {
       s.bubbleTimer -= dt;
@@ -486,7 +612,6 @@ function updateStaff(state: GameState, dt: number, blocked: Set<string>) {
     const fatigueFactor = s.stamina < 15 ? 0.55 : s.stamina < 35 ? 0.8 : 1.0;
     const moveSpeed = 2.6 * s.speedBonus * feverSpeed * turboSpeed * fatigueFactor;
 
-    // Auto-rest logic when stamina gets low and staff is idle
     if (s.state === 'idle' && s.stamina < 24) {
       const freeBench = state.furniture.find(
         (f) => f.defId === 'staff_bench' && !f.occupiedBy && !f.reservedBy
@@ -497,7 +622,8 @@ function updateStaff(state: GameState, dt: number, blocked: Set<string>) {
           { tx: freeBench.tx, ty: freeBench.ty },
           state.gridSize,
           blocked,
-          false
+          false,
+          allowKL
         );
         if (path.length > 0 || (Math.round(s.x) === freeBench.tx && Math.round(s.y) === freeBench.ty)) {
           freeBench.reservedBy = s.uid;
@@ -509,7 +635,6 @@ function updateStaff(state: GameState, dt: number, blocked: Set<string>) {
           continue;
         }
       } else {
-        // Recover slowly even standing if no bench
         s.stamina = Math.min(100, s.stamina + dt * 5);
       }
     }
@@ -546,7 +671,6 @@ function updateStaff(state: GameState, dt: number, blocked: Set<string>) {
     // CHEF AI
     if (s.role === 'chef') {
       if (s.state === 'idle') {
-        // Find a customer waiting for food that isn't already being cooked/served
         const orderedCustomerIds = new Set<string>();
         for (const f of state.furniture) {
           if (f.cookingOrderId) orderedCustomerIds.add(f.cookingOrderId);
@@ -577,7 +701,8 @@ function updateStaff(state: GameState, dt: number, blocked: Set<string>) {
             { tx: freeStove.tx, ty: freeStove.ty },
             state.gridSize,
             blocked,
-            true
+            true,
+            allowKL
           );
           const alreadyAdjacent =
             Math.abs(Math.round(s.x) - freeStove.tx) + Math.abs(Math.round(s.y) - freeStove.ty) === 1;
@@ -590,7 +715,6 @@ function updateStaff(state: GameState, dt: number, blocked: Set<string>) {
             s.state = 'walking_to_stove';
           }
         } else {
-          // Gentle stamina recovery when idle
           s.stamina = Math.min(100, s.stamina + dt * 3.5);
         }
       } else if (s.state === 'walking_to_stove') {
@@ -635,7 +759,8 @@ function updateStaff(state: GameState, dt: number, blocked: Set<string>) {
         }
 
         const speedMult = feverSpeed * turboSpeed * fatigueFactor;
-        stove.cookProgress = (stove.cookProgress ?? 0) + (dt * speedMult) / Math.max(0.6, stove.cookDuration ?? 3.5);
+        stove.cookProgress =
+          (stove.cookProgress ?? 0) + (dt * speedMult) / Math.max(0.6, stove.cookDuration ?? 3.5);
         s.stamina = Math.max(0, s.stamina - dt * 2.2);
         s.animPhase += dt * 10;
 
@@ -659,7 +784,6 @@ function updateStaff(state: GameState, dt: number, blocked: Set<string>) {
     // WAITER AI
     if (s.role === 'waiter') {
       if (s.state === 'idle') {
-        // Look for a ready dish on a stove!
         const readyStove = state.furniture.find(
           (f) => isStove(f.defId) && f.readyDishId && f.readyForCustomerId && !f.reservedBy
         );
@@ -669,7 +793,8 @@ function updateStaff(state: GameState, dt: number, blocked: Set<string>) {
             { tx: readyStove.tx, ty: readyStove.ty },
             state.gridSize,
             blocked,
-            true
+            true,
+            allowKL
           );
           const adj =
             Math.abs(Math.round(s.x) - readyStove.tx) + Math.abs(Math.round(s.y) - readyStove.ty) === 1;
@@ -680,7 +805,6 @@ function updateStaff(state: GameState, dt: number, blocked: Set<string>) {
             s.state = 'walking_to_pickup';
           }
         } else {
-          // If no Cleaner is hired, Waiter helps clean dirty tables when idle!
           const hasCleaner = state.staff.some((st) => st.role === 'cleaner');
           if (!hasCleaner) {
             const dirtyTable = state.furniture.find(
@@ -692,7 +816,8 @@ function updateStaff(state: GameState, dt: number, blocked: Set<string>) {
                 { tx: dirtyTable.tx, ty: dirtyTable.ty },
                 state.gridSize,
                 blocked,
-                true
+                true,
+                allowKL
               );
               const adj =
                 Math.abs(Math.round(s.x) - dirtyTable.tx) + Math.abs(Math.round(s.y) - dirtyTable.ty) === 1;
@@ -737,7 +862,8 @@ function updateStaff(state: GameState, dt: number, blocked: Set<string>) {
             { tx: table.tx, ty: table.ty },
             state.gridSize,
             blocked,
-            true
+            true,
+            allowKL
           );
           s.targetUid = table.uid;
           s.path = path;
@@ -787,7 +913,8 @@ function updateStaff(state: GameState, dt: number, blocked: Set<string>) {
             { tx: dirtyTarget.tx, ty: dirtyTarget.ty },
             state.gridSize,
             blocked,
-            true
+            true,
+            allowKL
           );
           const adj =
             Math.abs(Math.round(s.x) - dirtyTarget.tx) + Math.abs(Math.round(s.y) - dirtyTarget.ty) === 1;
@@ -835,6 +962,253 @@ function handleCleaningStep(state: GameState, s: StaffMember, dt: number, moveSp
   }
 }
 
+// KUCING OYEN (Wandering Malaysian Street Celebrity)
+function updateOyen(state: GameState, dt: number, blocked: Set<string>) {
+  if (state.oyenAuraTimer > 0) {
+    state.oyenAuraTimer = Math.max(0, state.oyenAuraTimer - dt);
+  }
+
+  if (!state.oyen) {
+    state.nextOyenIn -= dt;
+    if (state.nextOyenIn <= 0) {
+      const startTile = getSidewalkEntranceTile(state.gridSize);
+      // Pick a cozy spot on Kaki Lima or just inside the door
+      const candidates = [
+        { tx: Math.max(0, startTile.tx - 2), ty: state.gridSize },
+        { tx: Math.min(state.gridSize - 1, startTile.tx + 2), ty: state.gridSize },
+        { tx: startTile.tx, ty: state.gridSize - 2 },
+        { tx: Math.max(1, startTile.tx - 1), ty: state.gridSize - 1 },
+      ].filter((pt) => !blocked.has(`${pt.tx},${pt.ty}`));
+
+      const spot = candidates.length > 0 ? pick(candidates) : { tx: startTile.tx, ty: state.gridSize };
+      const path = findPath(startTile, spot, state.gridSize, blocked, false, true);
+
+      state.oyen = {
+        x: 0.2,
+        y: state.gridSize,
+        path: [{ tx: startTile.tx, ty: state.gridSize }, ...path],
+        state: 'entering',
+        stayTimer: 28,
+        petted: false,
+        fed: false,
+        bubbleText: 'Meow~ ada ikan bilis? 🐈',
+        bubbleTimer: 4.5,
+        animPhase: 0,
+        facing: 1,
+      };
+      sound.playMeow();
+    }
+    return;
+  }
+
+  const oyen = state.oyen;
+  if (oyen.bubbleTimer > 0) {
+    oyen.bubbleTimer -= dt;
+    if (oyen.bubbleTimer <= 0) oyen.bubbleText = null;
+  }
+
+  if (oyen.state === 'entering') {
+    if (moveAlongPath(oyen, 1.75, dt)) {
+      oyen.state = 'hanging_out';
+      oyen.bubbleText = oyen.fed ? 'Purrrr~ kenyang! ❤️' : 'Meow~ tap me boss!';
+      oyen.bubbleTimer = 4.2;
+    }
+  } else if (oyen.state === 'hanging_out') {
+    oyen.stayTimer -= dt;
+    oyen.animPhase += dt * 3;
+    if (Math.random() < dt * 0.2 && !oyen.bubbleText) {
+      oyen.bubbleText = pick(['Meow~ 🐾', 'Nak ikan bilis...', 'Purrrr~']);
+      oyen.bubbleTimer = 2.6;
+    }
+    if (oyen.stayTimer <= 0) {
+      oyen.state = 'leaving';
+      oyen.bubbleText = 'Bye meow! 🐾';
+      oyen.bubbleTimer = 2.5;
+      oyen.path = findPath(
+        { tx: oyen.x, ty: oyen.y },
+        { tx: state.gridSize - 1, ty: state.gridSize },
+        state.gridSize,
+        blocked,
+        false,
+        true
+      );
+    }
+  } else if (oyen.state === 'leaving') {
+    if (moveAlongPath(oyen, 1.9, dt)) {
+      state.oyen = null;
+      state.nextOyenIn = 75 + Math.random() * 35;
+    }
+  }
+}
+
+export function petOyen(state: GameState): boolean {
+  if (!state.oyen) return false;
+  const oyen = state.oyen;
+  sound.playMeow();
+  spawnParticles(state, oyen.x, oyen.y, 'heart', 8);
+  if (!oyen.petted) {
+    oyen.petted = true;
+    state.popularity = Math.min(50, state.popularity + 0.5);
+    spawnFloatingText(state, oyen.x, oyen.y, '🐈 Purrrr! +0.5★', '#FFB366', 1.1);
+  } else {
+    spawnFloatingText(state, oyen.x, oyen.y, '🐈 Meow~ ❤️', '#FFB366', 1.0);
+  }
+  oyen.bubbleText = 'Purrrr~ syoknya! ❤️';
+  oyen.bubbleTimer = 3.2;
+  return true;
+}
+
+export function feedOyen(state: GameState): boolean {
+  if (!state.oyen) return false;
+  const oyen = state.oyen;
+  if (oyen.fed) {
+    petOyen(state);
+    return true;
+  }
+  if (state.rm < 5) return false;
+  state.rm -= 5;
+  oyen.fed = true;
+  oyen.petted = true;
+  oyen.stayTimer = Math.max(oyen.stayTimer, 14);
+  state.oyenAuraTimer = 30;
+  state.popularity = Math.min(50, state.popularity + 1.0);
+
+  // Drop a lucky Pasar ingredient gift!
+  const dropIng = pick(INGREDIENT_LIST).id;
+  state.crates.push({
+    id: makeUid('crate'),
+    x: Math.max(0.4, Math.min(state.gridSize - 0.6, oyen.x + 0.35)),
+    y: oyen.y,
+    ingredientId: dropIng,
+    amount: 1,
+    life: 24,
+    bobPhase: 0,
+  });
+
+  oyen.bubbleText = 'Ikan bilis padu!! 🐟❤️';
+  oyen.bubbleTimer = 4.0;
+  spawnFloatingText(state, oyen.x, oyen.y, '🐈 OYEN AURA! +20% Tips (30s)', '#FFD166', 1.2);
+  spawnParticles(state, oyen.x, oyen.y, 'heart', 10);
+  spawnParticles(state, oyen.x, oyen.y, 'sparkle', 8);
+  sound.playMeow();
+  return true;
+}
+
+// DBKL / KKM HYGIENE INSPECTION
+function updateInspector(state: GameState, dt: number, blocked: Set<string>) {
+  const allowKL = state.kakiLimaUnlocked;
+  const entry = allowKL ? getSidewalkEntranceTile(state.gridSize) : getEntranceTile(state.gridSize);
+
+  if (!state.inspector) {
+    state.nextInspectionIn -= dt;
+    if (state.nextInspectionIn <= 0) {
+      state.inspector = {
+        phase: 'warning',
+        countdown: 15,
+        x: entry.tx,
+        y: entry.ty + 0.8,
+        path: [],
+        inspectTimer: 0,
+        bubbleText: null,
+        animPhase: 0,
+        facing: 1,
+      };
+      sound.playOrderPop();
+    }
+    return;
+  }
+
+  const insp = state.inspector;
+  if (insp.phase === 'warning') {
+    insp.countdown -= dt;
+    if (insp.countdown <= 0) {
+      const center = { tx: Math.floor(state.gridSize / 2), ty: Math.floor(state.gridSize / 2) };
+      const path = findPath(entry, center, state.gridSize, blocked, false, allowKL);
+      insp.phase = 'entering';
+      insp.x = entry.tx;
+      insp.y = entry.ty + 0.6;
+      insp.path = [{ tx: entry.tx, ty: entry.ty }, ...path];
+      insp.bubbleText = 'DBKL Spot Check! 📋';
+    }
+  } else if (insp.phase === 'entering') {
+    if (moveAlongPath(insp, 2.2, dt)) {
+      insp.phase = 'inspecting';
+      insp.inspectTimer = 3.8;
+      insp.bubbleText = 'Checking tables & Tandas... 🔍';
+    }
+  } else if (insp.phase === 'inspecting') {
+    insp.inspectTimer -= dt;
+    insp.animPhase += dt * 4;
+    if (insp.inspectTimer <= 0) {
+      const clean = Math.round(state.cleanliness);
+      if (clean >= 85) {
+        state.hygieneGrade = 'A';
+        state.rm += 60;
+        state.stats.rm_earned += 60;
+        state.popularity = Math.min(50, state.popularity + 1.2);
+        grantXp(state, 28);
+        insp.bubbleText = 'Cemerlang! GRED A! 🏆';
+        spawnFloatingText(state, insp.x, insp.y, '🏆 GRED A! +RM 60 (+15% Tips)', '#7CE8C8', 1.3);
+        spawnParticles(state, insp.x, insp.y, 'sparkle', 14);
+        sound.playStamp(true);
+      } else if (clean >= 60) {
+        state.hygieneGrade = 'B';
+        state.rm += 20;
+        state.stats.rm_earned += 20;
+        insp.bubbleText = 'Not bad — GRED B! 📋';
+        spawnFloatingText(state, insp.x, insp.y, '📋 GRED B (+RM 20)', '#FFE066', 1.15);
+        sound.playStamp(true);
+      } else {
+        state.hygieneGrade = 'C';
+        state.popularity = Math.max(1, state.popularity - 0.6);
+        insp.bubbleText = 'Kemas sikit ya boss! GRED C';
+        spawnFloatingText(state, insp.x, insp.y, '⚠️ GRED C — Clean up!', '#FF7B7B', 1.15);
+        sound.playStamp(false);
+      }
+
+      insp.phase = 'leaving';
+      insp.path = findPath({ tx: insp.x, ty: insp.y }, entry, state.gridSize, blocked, false, allowKL);
+    }
+  } else if (insp.phase === 'leaving') {
+    if (moveAlongPath(insp, 2.4, dt)) {
+      state.inspector = null;
+      state.nextInspectionIn = 115 + Math.random() * 35;
+    }
+  }
+}
+
+// PASSING MALAYSIAN STREET TRAFFIC (Kapcai Motorbikes & Myvi Cars)
+function updateVehicles(state: GameState, dt: number) {
+  state.nextVehicleIn -= dt;
+  if (state.nextVehicleIn <= 0 && state.vehicles.length < 3) {
+    const kind = Math.random() < 0.56 ? 'kapcai' : 'myvi';
+    const lane: 0 | 1 = Math.random() < 0.5 ? 0 : 1;
+    const dir: 1 | -1 = lane === 0 ? 1 : -1;
+    const colors =
+      kind === 'myvi'
+        ? ['#E63946', '#F4C430', '#3B82F6', '#E5E7EB', '#2A9D8F']
+        : ['#D93829', '#1D4ED8', '#10B981', '#F59E0B'];
+    state.vehicles.push({
+      id: makeUid('veh'),
+      kind,
+      lane,
+      pos: dir === 1 ? -2.8 : state.gridSize + 2.8,
+      speed: kind === 'kapcai' ? 3.2 + Math.random() * 1.1 : 2.3 + Math.random() * 0.8,
+      color: pick(colors),
+      dir,
+    });
+    state.nextVehicleIn = 3.2 + Math.random() * 4.2;
+  }
+
+  for (let i = state.vehicles.length - 1; i >= 0; i--) {
+    const v = state.vehicles[i];
+    v.pos += v.dir * v.speed * dt;
+    if (v.pos < -4 || v.pos > state.gridSize + 4) {
+      state.vehicles.splice(i, 1);
+    }
+  }
+}
+
 function updateEvents(state: GameState, dt: number) {
   if (state.activeEvent) {
     state.activeEvent.remaining -= dt;
@@ -845,7 +1219,11 @@ function updateEvents(state: GameState, dt: number) {
   } else {
     state.nextEventIn -= dt;
     if (state.nextEventIn <= 0) {
-      const types: EventType[] = ['lunch_rush', 'bola_match', 'hujan_lebat', 'food_blogger'];
+      const day = getDayPhaseInfo(state.timeOfDay);
+      const types: EventType[] =
+        day.isNight
+          ? ['bola_match', 'hujan_lebat', 'food_blogger', 'bola_match']
+          : ['lunch_rush', 'hujan_lebat', 'food_blogger'];
       const chosen = pick(types);
       const info = EVENTS_DATA[chosen];
       state.activeEvent = {
@@ -865,6 +1243,9 @@ function updateEvents(state: GameState, dt: number) {
 export function stepSimulation(state: GameState, rawDt: number) {
   const dt = Math.min(0.08, rawDt) * state.gameSpeed;
   state.totalTimePlayed += dt;
+
+  // Advance 4-minute Malaysian Day/Night cycle
+  state.timeOfDay = (state.timeOfDay + dt) % DAY_CYCLE_SECONDS;
 
   if (state.feverTimer > 0) {
     state.feverTimer = Math.max(0, state.feverTimer - dt);
@@ -892,6 +1273,9 @@ export function stepSimulation(state: GameState, rawDt: number) {
   updateEvents(state, dt);
   updateCustomers(state, dt, blocked);
   updateStaff(state, dt, blocked);
+  updateOyen(state, dt, blocked);
+  updateInspector(state, dt, blocked);
+  updateVehicles(state, dt);
   computeMetrics(state);
 
   // Update floating texts
@@ -913,7 +1297,7 @@ export function stepSimulation(state: GameState, rawDt: number) {
     if (p.life <= 0) state.particles.splice(i, 1);
   }
 
-  // Update dropped ingredient crates (auto-collect on expiry so player never loses out!)
+  // Update dropped ingredient crates
   for (let i = state.crates.length - 1; i >= 0; i--) {
     const cr = state.crates[i];
     cr.life -= dt;
@@ -1042,13 +1426,27 @@ export function canPlaceFurnitureAt(
   ty: number,
   ignoreUid?: string | null
 ): { ok: boolean; reason?: string } {
-  if (tx < 0 || ty < 0 || tx >= state.gridSize || ty >= state.gridSize) {
+  const isKakiLimaTile = ty === state.gridSize && tx >= 0 && tx < state.gridSize;
+  if (isKakiLimaTile) {
+    if (!state.kakiLimaUnlocked) {
+      return { ok: false, reason: 'Unlock Permit Kaki Lima in Expand tab!' };
+    }
+    if (!isAllowedOnKakiLima(defId)) {
+      return { ok: false, reason: 'Place tables, chairs & decor on Kaki Lima!' };
+    }
+  } else if (tx < 0 || ty < 0 || tx >= state.gridSize || ty >= state.gridSize) {
     return { ok: false, reason: 'Outside shop floor' };
   }
+
   const entrance = getEntranceTile(state.gridSize);
-  if (tx === entrance.tx && ty === entrance.ty) {
+  const sidewalkEntry = getSidewalkEntranceTile(state.gridSize);
+  if (
+    (tx === entrance.tx && ty === entrance.ty) ||
+    (tx === sidewalkEntry.tx && ty === sidewalkEntry.ty)
+  ) {
     return { ok: false, reason: 'Keep entrance clear!' };
   }
+
   const occupied = state.furniture.find(
     (f) => f.tx === tx && f.ty === ty && f.uid !== ignoreUid
   );
@@ -1056,7 +1454,6 @@ export function canPlaceFurnitureAt(
     return { ok: false, reason: 'Tile already occupied' };
   }
 
-  // Ensure entrance still has at least one walkable neighbor
   const def = FURNITURE_MAP[defId];
   if (def && !def.walkable) {
     const testFurniture = state.furniture
