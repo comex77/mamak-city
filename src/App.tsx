@@ -9,6 +9,7 @@ import { QuestsModal } from './components/QuestsModal';
 import { SettingsModal } from './components/SettingsModal';
 import { ShopDrawer } from './components/ShopDrawer';
 import { StaffModal } from './components/StaffModal';
+import { StartScreen } from './components/StartScreen';
 import { TopHud } from './components/TopHud';
 import { sound } from './game/audio';
 import {
@@ -37,6 +38,7 @@ import {
 } from './game/simulation';
 import {
   createStaffFromCandidate,
+  hasSavedGame,
   loadGameState,
   makeUid,
   resetSavedGame,
@@ -53,6 +55,7 @@ import type {
   OfflineSummary,
   SelectedEntity,
   StaffRole,
+  StarterPresetId,
 } from './game/types';
 
 export function App() {
@@ -65,6 +68,11 @@ export function App() {
   const stateRef = useRef<GameState>(initialRef.current.state);
   const [, setUiTick] = useState(0);
   const forceUi = useCallback(() => setUiTick((n) => n + 1), []);
+
+  const [hasSave, setHasSave] = useState<boolean>(() => hasSavedGame());
+  const [showStartScreen, setShowStartScreen] = useState<boolean>(true);
+  const showStartRef = useRef<boolean>(showStartScreen);
+  showStartRef.current = showStartScreen;
 
   const [activeModal, setActiveModal] = useState<ActiveModal>('none');
   const [offlineSummary, setOfflineSummary] = useState<OfflineSummary | null>(
@@ -126,7 +134,9 @@ export function App() {
       const dt = Math.min(0.08, (now - lastTime) / 1000);
       lastTime = now;
 
-      stepSimulation(stateRef.current, dt);
+      if (!showStartRef.current) {
+        stepSimulation(stateRef.current, dt);
+      }
 
       const canvas = canvasRef.current;
       if (canvas) {
@@ -167,10 +177,14 @@ export function App() {
     return () => cancelAnimationFrame(rafId);
   }, []);
 
-  // Auto-save every 8 seconds + before unload
+  // Auto-save every 8 seconds + before unload (only while actively playing)
   useEffect(() => {
-    const id = window.setInterval(() => saveGameState(stateRef.current), 8000);
-    const onUnload = () => saveGameState(stateRef.current);
+    const id = window.setInterval(() => {
+      if (!showStartRef.current) saveGameState(stateRef.current);
+    }, 8000);
+    const onUnload = () => {
+      if (!showStartRef.current) saveGameState(stateRef.current);
+    };
     window.addEventListener('beforeunload', onUnload);
     return () => {
       window.clearInterval(id);
@@ -610,6 +624,34 @@ export function App() {
     forceUi();
   };
 
+  const handleContinueGame = () => {
+    sound.playOrderPop();
+    setShowStartScreen(false);
+    showToast(`Selamat kembali ke ${stateRef.current.shopName}! 🧋`);
+    forceUi();
+  };
+
+  const handleStartNewGame = (shopName: string, preset: StarterPresetId) => {
+    const fresh = resetSavedGame({ shopName, preset });
+    stateRef.current = fresh;
+    saveGameState(fresh);
+    setHasSave(true);
+    setOfflineSummary(null);
+    setActiveModal('none');
+    setSelected(null);
+    setBuildMode({
+      active: false,
+      selectedDefId: null,
+      movingUid: null,
+      rotation: 0,
+      hoverTile: null,
+    });
+    setShowStartScreen(false);
+    sound.playLevelUp();
+    showToast(`${fresh.shopName} is now OPEN 24 JAM! 🚀`);
+    forceUi();
+  };
+
   const state = stateRef.current;
 
   return (
@@ -624,179 +666,200 @@ export function App() {
         onWheel={handleWheel}
       />
 
-      <TopHud
-        state={state}
-        onActivateFever={() => {
-          if (activateTehTarikFever(state)) {
-            showToast('🧋 TEH TARIK FEVER! 2× RM & Turbo Speed for 22s!');
-            forceUi();
-          } else {
-            showToast('Serve customers & tap Wok Hei to charge Fever to 100%!');
-          }
-        }}
-        onToggleMute={() => {
-          state.muted = !state.muted;
-          sound.muted = state.muted;
-          saveGameState(state);
-          forceUi();
-        }}
-        onToggleSpeed={() => {
-          state.gameSpeed = state.gameSpeed === 1 ? 2 : 1;
-          sound.playClick();
-          forceUi();
-        }}
-        onOpenSettings={() => {
-          sound.playClick();
-          setActiveModal('settings');
-        }}
-      />
-
-      {/* Helpful interactive tip pill */}
-      {!buildMode.active && (
-        <div className="quick-tip-pill">
-          🔥 <strong>Tap stoves</strong> while cooking for Wok Hei! · ✨ <strong>Tap dirty tables</strong> to clean · 📦{' '}
-          <strong>Tap crates</strong> for ingredients!
-        </div>
-      )}
-
-      {/* Camera zoom & re-center */}
-      <div className="camera-controls">
-        <button className="icon-btn" onClick={() => adjustZoom(0.14)} title="Zoom In" aria-label="Zoom In">
-          <Plus size={17} />
-        </button>
-        <button className="icon-btn" onClick={() => adjustZoom(-0.14)} title="Zoom Out" aria-label="Zoom Out">
-          <Minus size={17} />
-        </button>
-        <button className="icon-btn" onClick={resetCamera} title="Center View" aria-label="Center View">
-          <Compass size={17} />
-        </button>
-      </div>
-
-      {/* Contextual inspector popover */}
-      {!buildMode.active && activeModal === 'none' && (
-        <EntityPopover
-          state={state}
-          selected={selected}
-          onDismiss={() => setSelected(null)}
-          onBoostStaff={handleBoostStaff}
-          onChangeRole={handleChangeRole}
-          onStartMoveFurniture={handleStartMoveFurniture}
-          onRotateFurniture={handleRotateFurniture}
-          onSellFurniture={handleSellFurniture}
-          onWokBoost={(uid) => {
-            triggerWokHeiBoost(state, uid);
-            forceUi();
-          }}
-          onManualClean={(uid) => {
-            triggerManualClean(state, uid);
-            forceUi();
-          }}
-        />
-      )}
-
-      {/* Build Mode Drawer OR Bottom Dock */}
-      {buildMode.active ? (
-        <ShopDrawer
-          state={state}
-          buildMode={buildMode}
-          onSelectDef={(defId) => {
-            sound.playClick();
-            setBuildMode((b) => ({ ...b, selectedDefId: defId, movingUid: null }));
-          }}
-          onRotate={() => {
-            sound.playClick();
-            setBuildMode((b) => ({ ...b, rotation: ((b.rotation + 1) % 4) as Direction }));
-          }}
-          onClose={() => {
-            sound.playClick();
-            setBuildMode((b) => ({ ...b, active: false, selectedDefId: null, movingUid: null }));
-          }}
-          onSelectFloorTheme={handleSelectFloorTheme}
-          onExpandShop={handleExpandShop}
+      {showStartScreen ? (
+        <StartScreen
+          hasSave={hasSave}
+          savedState={state}
+          onContinue={handleContinueGame}
+          onStartNew={handleStartNewGame}
         />
       ) : (
-        <BottomDock
-          state={state}
-          activeModal={activeModal}
-          buildActive={buildMode.active}
-          onOpenModal={(m) => {
-            sound.playClick();
-            setSelected(null);
-            setActiveModal((prev) => (prev === m ? 'none' : m));
-          }}
-          onToggleBuild={() => {
-            sound.playClick();
-            setActiveModal('none');
-            setSelected(null);
-            setBuildMode((b) => ({ ...b, active: !b.active, selectedDefId: null, movingUid: null }));
-          }}
-        />
-      )}
+        <>
+          <TopHud
+            state={state}
+            onActivateFever={() => {
+              if (activateTehTarikFever(state)) {
+                showToast('🧋 TEH TARIK FEVER! 2× RM & Turbo Speed for 22s!');
+                forceUi();
+              } else {
+                showToast('Serve customers & tap Wok Hei to charge Fever to 100%!');
+              }
+            }}
+            onToggleMute={() => {
+              state.muted = !state.muted;
+              sound.muted = state.muted;
+              saveGameState(state);
+              forceUi();
+            }}
+            onToggleSpeed={() => {
+              state.gameSpeed = state.gameSpeed === 1 ? 2 : 1;
+              sound.playClick();
+              forceUi();
+            }}
+            onOpenSettings={() => {
+              sound.playClick();
+              setActiveModal('settings');
+            }}
+          />
 
-      {/* Modals */}
-      {activeModal === 'menu' && (
-        <MenuModal
-          state={state}
-          onClose={() => setActiveModal('none')}
-          onSelectDish={handleSelectDish}
-          onUnlockDish={handleUnlockDish}
-          onUpgradeDish={handleUpgradeDish}
-        />
-      )}
+          {/* Helpful interactive tip pill */}
+          {!buildMode.active && (
+            <div className="quick-tip-pill">
+              🔥 <strong>Tap stoves</strong> while cooking for Wok Hei! · ✨ <strong>Tap dirty tables</strong> to clean · 📦{' '}
+              <strong>Tap crates</strong> for ingredients!
+            </div>
+          )}
 
-      {activeModal === 'staff' && (
-        <StaffModal
-          state={state}
-          onClose={() => setActiveModal('none')}
-          onChangeRole={handleChangeRole}
-          onBoostStaff={handleBoostStaff}
-          onHireStaff={handleHireStaff}
-        />
-      )}
+          {/* Camera zoom & re-center */}
+          <div className="camera-controls">
+            <button className="icon-btn" onClick={() => adjustZoom(0.14)} title="Zoom In" aria-label="Zoom In">
+              <Plus size={17} />
+            </button>
+            <button className="icon-btn" onClick={() => adjustZoom(-0.14)} title="Zoom Out" aria-label="Zoom Out">
+              <Minus size={17} />
+            </button>
+            <button className="icon-btn" onClick={resetCamera} title="Center View" aria-label="Center View">
+              <Compass size={17} />
+            </button>
+          </div>
 
-      {activeModal === 'pasar' && (
-        <PasarModal
-          state={state}
-          onClose={() => setActiveModal('none')}
-          onBuyIngredient={handleBuyIngredient}
-          onBuyMysteryBundle={handleBuyMysteryBundle}
-        />
-      )}
+          {/* Contextual inspector popover */}
+          {!buildMode.active && activeModal === 'none' && (
+            <EntityPopover
+              state={state}
+              selected={selected}
+              onDismiss={() => setSelected(null)}
+              onBoostStaff={handleBoostStaff}
+              onChangeRole={handleChangeRole}
+              onStartMoveFurniture={handleStartMoveFurniture}
+              onRotateFurniture={handleRotateFurniture}
+              onSellFurniture={handleSellFurniture}
+              onWokBoost={(uid) => {
+                triggerWokHeiBoost(state, uid);
+                forceUi();
+              }}
+              onManualClean={(uid) => {
+                triggerManualClean(state, uid);
+                forceUi();
+              }}
+            />
+          )}
 
-      {activeModal === 'quests' && (
-        <QuestsModal
-          state={state}
-          onClose={() => setActiveModal('none')}
-          onClaimQuest={handleClaimQuest}
-        />
-      )}
+          {/* Build Mode Drawer OR Bottom Dock */}
+          {buildMode.active ? (
+            <ShopDrawer
+              state={state}
+              buildMode={buildMode}
+              onSelectDef={(defId) => {
+                sound.playClick();
+                setBuildMode((b) => ({ ...b, selectedDefId: defId, movingUid: null }));
+              }}
+              onRotate={() => {
+                sound.playClick();
+                setBuildMode((b) => ({ ...b, rotation: ((b.rotation + 1) % 4) as Direction }));
+              }}
+              onClose={() => {
+                sound.playClick();
+                setBuildMode((b) => ({ ...b, active: false, selectedDefId: null, movingUid: null }));
+              }}
+              onSelectFloorTheme={handleSelectFloorTheme}
+              onExpandShop={handleExpandShop}
+            />
+          ) : (
+            <BottomDock
+              state={state}
+              activeModal={activeModal}
+              buildActive={buildMode.active}
+              onOpenModal={(m) => {
+                sound.playClick();
+                setSelected(null);
+                setActiveModal((prev) => (prev === m ? 'none' : m));
+              }}
+              onToggleBuild={() => {
+                sound.playClick();
+                setActiveModal('none');
+                setSelected(null);
+                setBuildMode((b) => ({ ...b, active: !b.active, selectedDefId: null, movingUid: null }));
+              }}
+            />
+          )}
 
-      {activeModal === 'settings' && (
-        <SettingsModal
-          state={state}
-          onClose={() => setActiveModal('none')}
-          onRenameShop={(name) => {
-            state.shopName = name;
-            saveGameState(state);
-            showToast(`Signboard updated to "${name}"!`);
-            forceUi();
-          }}
-          onManualSave={() => {
-            saveGameState(state);
-            sound.playClick();
-            showToast('Progress saved locally! 💾');
-          }}
-          onResetGame={() => {
-            stateRef.current = resetSavedGame();
-            setActiveModal('none');
-            setSelected(null);
-            showToast('Started a brand new Mamak shop!');
-            forceUi();
-          }}
-        />
-      )}
+          {/* Modals */}
+          {activeModal === 'menu' && (
+            <MenuModal
+              state={state}
+              onClose={() => setActiveModal('none')}
+              onSelectDish={handleSelectDish}
+              onUnlockDish={handleUnlockDish}
+              onUpgradeDish={handleUpgradeDish}
+            />
+          )}
 
-      {offlineSummary && <OfflineModal summary={offlineSummary} onClaim={handleClaimOffline} />}
+          {activeModal === 'staff' && (
+            <StaffModal
+              state={state}
+              onClose={() => setActiveModal('none')}
+              onChangeRole={handleChangeRole}
+              onBoostStaff={handleBoostStaff}
+              onHireStaff={handleHireStaff}
+            />
+          )}
+
+          {activeModal === 'pasar' && (
+            <PasarModal
+              state={state}
+              onClose={() => setActiveModal('none')}
+              onBuyIngredient={handleBuyIngredient}
+              onBuyMysteryBundle={handleBuyMysteryBundle}
+            />
+          )}
+
+          {activeModal === 'quests' && (
+            <QuestsModal
+              state={state}
+              onClose={() => setActiveModal('none')}
+              onClaimQuest={handleClaimQuest}
+            />
+          )}
+
+          {activeModal === 'settings' && (
+            <SettingsModal
+              state={state}
+              onClose={() => setActiveModal('none')}
+              onRenameShop={(name) => {
+                state.shopName = name;
+                saveGameState(state);
+                showToast(`Signboard updated to "${name}"!`);
+                forceUi();
+              }}
+              onManualSave={() => {
+                saveGameState(state);
+                setHasSave(true);
+                sound.playClick();
+                showToast('Progress saved locally! 💾');
+              }}
+              onOpenStartScreen={() => {
+                saveGameState(state);
+                setHasSave(true);
+                setActiveModal('none');
+                setSelected(null);
+                setShowStartScreen(true);
+              }}
+              onResetGame={() => {
+                stateRef.current = resetSavedGame();
+                setHasSave(false);
+                setActiveModal('none');
+                setSelected(null);
+                setShowStartScreen(true);
+                showToast('Shop reset — pick how you want to start!');
+                forceUi();
+              }}
+            />
+          )}
+
+          {offlineSummary && <OfflineModal summary={offlineSummary} onClaim={handleClaimOffline} />}
+        </>
+      )}
 
       {toast && (
         <div className="toast-msg" role="status">

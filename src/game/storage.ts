@@ -1,5 +1,12 @@
 import { DISHES, INGREDIENT_LIST, STAFF_CANDIDATES, xpRequiredForLevel } from './data';
-import type { GameState, IngredientId, OfflineSummary, PlacedFurniture, StaffMember } from './types';
+import type {
+  GameState,
+  IngredientId,
+  OfflineSummary,
+  PlacedFurniture,
+  StaffMember,
+  StarterPresetId,
+} from './types';
 
 const SAVE_KEY = 'mamak_city_save_v1';
 
@@ -9,6 +16,14 @@ export function makeUid(prefix: string): string {
   return `${prefix}_${Date.now().toString(36)}_${uidCounter.toString(36)}_${Math.random()
     .toString(36)
     .slice(2, 6)}`;
+}
+
+export function hasSavedGame(): boolean {
+  try {
+    return Boolean(localStorage.getItem(SAVE_KEY));
+  } catch {
+    return false;
+  }
 }
 
 export function createStaffFromCandidate(
@@ -45,10 +60,16 @@ export function createStaffFromCandidate(
   };
 }
 
-export function createInitialFurniture(): PlacedFurniture[] {
-  return [
+export function createInitialFurniture(preset: StarterPresetId = 'classic_kopitiam'): PlacedFurniture[] {
+  const base: PlacedFurniture[] = [
     // Kitchen back-left
-    { uid: makeUid('furn'), defId: 'bougainvillea', tx: 0, ty: 0, rot: 0 },
+    {
+      uid: makeUid('furn'),
+      defId: preset === 'mamak_24jam' ? 'neon_sign' : 'bougainvillea',
+      tx: 0,
+      ty: 0,
+      rot: 0,
+    },
     { uid: makeUid('furn'), defId: 'wok_stove', tx: 1, ty: 0, rot: 0 },
     { uid: makeUid('furn'), defId: 'wok_stove', tx: 2, ty: 0, rot: 0 },
     { uid: makeUid('furn'), defId: 'stand_fan', tx: 5, ty: 0, rot: 0 },
@@ -63,33 +84,112 @@ export function createInitialFurniture(): PlacedFurniture[] {
     { uid: makeUid('furn'), defId: 'plastic_chair', tx: 3, ty: 3, rot: 2 },
 
     // Dining set 2
-    { uid: makeUid('furn'), defId: 'marble_table', tx: 5, ty: 3, rot: 0, dirty: false },
-    { uid: makeUid('furn'), defId: 'kopitiam_chair', tx: 4, ty: 3, rot: 0 },
-    { uid: makeUid('furn'), defId: 'kopitiam_chair', tx: 6, ty: 3, rot: 2 },
+    {
+      uid: makeUid('furn'),
+      defId: preset === 'mamak_24jam' ? 'plastic_table' : 'marble_table',
+      tx: 5,
+      ty: 3,
+      rot: 0,
+      dirty: false,
+    },
+    {
+      uid: makeUid('furn'),
+      defId: preset === 'mamak_24jam' ? 'plastic_chair' : 'kopitiam_chair',
+      tx: 4,
+      ty: 3,
+      rot: 0,
+    },
+    {
+      uid: makeUid('furn'),
+      defId: preset === 'mamak_24jam' ? 'plastic_chair' : 'kopitiam_chair',
+      tx: 6,
+      ty: 3,
+      rot: 2,
+    },
 
     // Dining set 3
     { uid: makeUid('furn'), defId: 'plastic_table', tx: 2, ty: 5, rot: 0, dirty: false },
     { uid: makeUid('furn'), defId: 'plastic_chair', tx: 3, ty: 5, rot: 2 },
   ];
+
+  if (preset === 'mamak_24jam') {
+    base.push({ uid: makeUid('furn'), defId: 'bola_tv', tx: 4, ty: 0, rot: 0 });
+  } else if (preset === 'boss_mode') {
+    base.push({ uid: makeUid('furn'), defId: 'cashier_cat', tx: 3, ty: 0, rot: 0 });
+  }
+
+  return base;
 }
 
-export function createInitialState(): GameState {
+export function createInitialState(options?: {
+  shopName?: string;
+  preset?: StarterPresetId;
+}): GameState {
+  const preset: StarterPresetId = options?.preset ?? 'classic_kopitiam';
+  const shopName = options?.shopName?.trim() || 'Restoran Mamak City';
+
   const dishLevels: Record<string, number> = {};
   for (const d of DISHES) {
     dishLevels[d.id] = 1;
   }
 
+  const starterStaff = [
+    createStaffFromCandidate('abang_ali', 1, 1),
+    createStaffFromCandidate('kak_siti', 4, 4),
+  ];
+  if (preset === 'boss_mode') {
+    starterStaff.push(createStaffFromCandidate('muthu', 5, 5));
+  }
+
+  const floorTheme =
+    preset === 'mamak_24jam'
+      ? 'mamak_terracotta'
+      : preset === 'boss_mode'
+      ? 'heritage_mosaic'
+      : 'kopitiam_jade';
+
+  const startingRm = preset === 'boss_mode' ? 500 : preset === 'mamak_24jam' ? 160 : 180;
+  const startingPop = preset === 'mamak_24jam' ? 16.0 : preset === 'boss_mode' ? 15.0 : 12.0;
+
+  const ingredients =
+    preset === 'boss_mode'
+      ? {
+          santan: 5,
+          sambal: 5,
+          tepung: 5,
+          daun_teh: 5,
+          gula_melaka: 5,
+          ayam_rempah: 5,
+        }
+      : preset === 'mamak_24jam'
+      ? {
+          santan: 3,
+          sambal: 5,
+          tepung: 4,
+          daun_teh: 5,
+          gula_melaka: 2,
+          ayam_rempah: 2,
+        }
+      : {
+          santan: 3,
+          sambal: 3,
+          tepung: 3,
+          daun_teh: 3,
+          gula_melaka: 2,
+          ayam_rempah: 2,
+        };
+
   return {
-    shopName: 'Restoran Mamak City',
-    rm: 180,
+    shopName,
+    rm: startingRm,
     level: 1,
     xp: 0,
     xpToNext: xpRequiredForLevel(1),
     gridSize: 8,
-    floorTheme: 'kopitiam_jade',
-    popularity: 12.0,
+    floorTheme,
+    popularity: startingPop,
     cleanliness: 100,
-    feverMeter: 20,
+    feverMeter: preset === 'mamak_24jam' ? 45 : 20,
     feverTimer: 0,
     activeMenu: {
       starter: 'roti_canai',
@@ -99,33 +199,23 @@ export function createInitialState(): GameState {
     },
     unlockedDishes: ['roti_canai', 'nasi_lemak', 'cendol', 'teh_tarik'],
     dishLevels,
-    ingredients: {
-      santan: 3,
-      sambal: 3,
-      tepung: 3,
-      daun_teh: 3,
-      gula_melaka: 2,
-      ayam_rempah: 2,
-    },
-    furniture: createInitialFurniture(),
-    staff: [
-      createStaffFromCandidate('abang_ali', 1, 1),
-      createStaffFromCandidate('kak_siti', 4, 4),
-    ],
+    ingredients,
+    furniture: createInitialFurniture(preset),
+    staff: starterStaff,
     customers: [],
     floatingTexts: [],
     particles: [],
     crates: [],
     activeEvent: null,
-    nextEventIn: 32,
-    spawnTimer: 1.2,
+    nextEventIn: preset === 'mamak_24jam' ? 18 : 32,
+    spawnTimer: 1.0,
     stats: {
       dishes_served: 0,
       wok_boosts: 0,
       manual_cleans: 0,
       dishes_upgraded: 0,
       furniture_placed: 0,
-      staff_hired: 0,
+      staff_hired: preset === 'boss_mode' ? 1 : 0,
       crates_collected: 0,
       fever_triggered: 0,
       rm_earned: 0,
@@ -220,11 +310,15 @@ export function loadGameState(): { state: GameState; offline: OfflineSummary | n
       const cappedSeconds = Math.min(secondsAway, 8 * 3600); // cap at 8 hours
       const staffCount = Math.max(1, merged.staff.length);
       const popFactor = Math.max(1, merged.popularity / 10);
-      const customersServed = Math.max(2, Math.floor((cappedSeconds / 24) * popFactor * Math.min(2.5, staffCount * 0.6)));
+      const customersServed = Math.max(
+        2,
+        Math.floor((cappedSeconds / 24) * popFactor * Math.min(2.5, staffCount * 0.6))
+      );
       const avgDishValue = 10 + merged.level * 2.5;
       const rmEarned = Math.round(customersServed * avgDishValue * 0.65);
       const xpEarned = Math.round(customersServed * 3.5);
-      const randomIng = INGREDIENT_LIST[Math.floor(Math.random() * INGREDIENT_LIST.length)].id as IngredientId;
+      const randomIng = INGREDIENT_LIST[Math.floor(Math.random() * INGREDIENT_LIST.length)]
+        .id as IngredientId;
       const bonusAmount = Math.max(1, Math.min(6, Math.floor(cappedSeconds / 900) + 1));
 
       offline = {
@@ -243,11 +337,14 @@ export function loadGameState(): { state: GameState; offline: OfflineSummary | n
   }
 }
 
-export function resetSavedGame(): GameState {
+export function resetSavedGame(options?: {
+  shopName?: string;
+  preset?: StarterPresetId;
+}): GameState {
   try {
     localStorage.removeItem(SAVE_KEY);
   } catch {
     // ignore
   }
-  return createInitialState();
+  return createInitialState(options);
 }

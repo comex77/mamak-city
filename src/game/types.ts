@@ -14,6 +14,8 @@ export type FurnitureCategory = 'kitchen' | 'dining' | 'utility' | 'decor';
 
 export type FloorThemeId = 'kopitiam_jade' | 'mamak_terracotta' | 'heritage_mosaic' | 'night_bistro';
 
+export type StarterPresetId = 'classic_kopitiam' | 'mamak_24jam' | 'boss_mode';
+
 export type Direction = 0 | 1 | 2 | 3; // 0: SE, 1: SW, 2: NW, 3: NE
 
 export interface IngredientDef {

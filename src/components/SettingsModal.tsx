@@ -1,4 +1,4 @@
-import { RotateCcw, Save, X } from 'lucide-react';
+import { Home, RotateCcw, Save, X } from 'lucide-react';
 import { useState } from 'react';
 import type { GameState } from '../game/types';
 
@@ -7,6 +7,7 @@ interface SettingsModalProps {
   onClose: () => void;
   onRenameShop: (name: string) => void;
   onManualSave: () => void;
+  onOpenStartScreen: () => void;
   onResetGame: () => void;
 }
 
@@ -15,6 +16,7 @@ export function SettingsModal({
   onClose,
   onRenameShop,
   onManualSave,
+  onOpenStartScreen,
   onResetGame,
 }: SettingsModalProps) {
   const [nameInput, setNameInput] = useState(state.shopName);
@@ -71,14 +73,14 @@ export function SettingsModal({
 
           <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
             <button className="btn btn-primary" style={{ flex: 1 }} onClick={onManualSave}>
-              <Save size={15} /> Save Progress Now
+              <Save size={15} /> Save Now
+            </button>
+            <button className="btn btn-ghost" onClick={onOpenStartScreen}>
+              <Home size={15} /> Start Page
             </button>
             {!confirmReset ? (
-              <button
-                className="btn btn-ghost"
-                onClick={() => setConfirmReset(true)}
-              >
-                <RotateCcw size={15} /> Reset Shop
+              <button className="btn btn-ghost" onClick={() => setConfirmReset(true)}>
+                <RotateCcw size={15} /> Reset
               </button>
             ) : (
               <button className="btn btn-danger" onClick={onResetGame}>
