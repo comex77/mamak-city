@@ -5,6 +5,7 @@ import type { GameState } from '../game/types';
 interface TopHudProps {
   state: GameState;
   onActivateFever: () => void;
+  onFixBlackout: () => void;
   onToggleMute: () => void;
   onToggleSpeed: () => void;
   onOpenSettings: () => void;
@@ -13,6 +14,7 @@ interface TopHudProps {
 export function TopHud({
   state,
   onActivateFever,
+  onFixBlackout,
   onToggleMute,
   onToggleSpeed,
   onOpenSettings,
@@ -22,6 +24,7 @@ export function TopHud({
   const feverActive = state.feverTimer > 0;
   const day = getDayPhaseInfo(state.timeOfDay);
   const inspWarning = state.inspector?.phase === 'warning';
+  const buskerPlaying = Boolean(state.busker && state.busker.musicTimer > 0);
 
   return (
     <>
@@ -83,6 +86,16 @@ export function TopHud({
               <span className="sub-val">{Math.ceil(state.oyenAuraTimer)}s</span>
             </div>
           )}
+
+          {buskerPlaying && state.busker && (
+            <div
+              className="hud-pill busker-pill"
+              title="Acoustic Busker playing! Customer impatience slowed by 50%!"
+            >
+              <span>🎸 Chill</span>
+              <span className="sub-val">{Math.ceil(state.busker.musicTimer)}s</span>
+            </div>
+          )}
         </div>
 
         <div className="hud-group">
@@ -90,13 +103,15 @@ export function TopHud({
             id="btn-fever"
             className={`fever-btn ${feverReady ? 'ready' : ''} ${feverActive ? 'active' : ''}`}
             onClick={onActivateFever}
-            title="Serve customers to fill Teh Tarik Fever for 2× RM & Turbo Speed!"
+            title="Serve customers to fill Teh Tarik Fever, then pull for up to 3× RM!"
           >
             <span>🧋</span>
             {feverActive ? (
-              <span>FEVER! {Math.ceil(state.feverTimer)}s</span>
+              <span>
+                {state.feverMultiplier}× FEVER! {Math.ceil(state.feverTimer)}s
+              </span>
             ) : feverReady ? (
-              <span>TAP FEVER! 🔥</span>
+              <span>PULL FEVER! 🔥</span>
             ) : (
               <>
                 <span className="hide-sm">Fever</span>
@@ -137,8 +152,27 @@ export function TopHud({
         </div>
       </header>
 
-      {/* DBKL Inspector Warning takes priority over regular event banner */}
-      {inspWarning && state.inspector ? (
+      {/* Priority 1: TNB Blackout Emergency Banner */}
+      {state.blackout ? (
+        <div
+          className="event-banner"
+          id="blackout-banner"
+          style={{ borderColor: '#facc15', background: 'rgba(15, 23, 42, 0.96)' }}
+        >
+          <span className="event-banner-emoji">⚡</span>
+          <div className="event-banner-text">
+            <strong>TNB Blackout! Lights Out!</strong>
+            <span>Flip the Fuse Box on the wall (or tap Fix) for +RM 45 Hero Bonus!</span>
+          </div>
+          <button
+            id="btn-fix-blackout"
+            className="btn btn-warm btn-sm"
+            onClick={onFixBlackout}
+          >
+            ⚡ Flip Fuse!
+          </button>
+        </div>
+      ) : inspWarning && state.inspector ? (
         <div
           className="event-banner"
           id="dbkl-warning-banner"

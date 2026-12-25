@@ -17,6 +17,7 @@ interface MenuModalProps {
   onSelectDish: (category: DishCategory, dishId: string) => void;
   onUnlockDish: (dishId: string) => void;
   onUpgradeDish: (dishId: string) => void;
+  onSetCombo: (foodId: string, drinkId: string) => void;
 }
 
 const CATEGORIES: DishCategory[] = ['starter', 'main', 'dessert', 'drink'];
@@ -27,10 +28,22 @@ export function MenuModal({
   onSelectDish,
   onUnlockDish,
   onUpgradeDish,
+  onSetCombo,
 }: MenuModalProps) {
   const [selectedCat, setSelectedCat] = useState<DishCategory>('main');
 
   const categoryDishes = DISHES.filter((d) => d.category === selectedCat);
+  const activeFoods = [state.activeMenu.starter, state.activeMenu.main, state.activeMenu.dessert]
+    .map((id) => DISH_MAP[id])
+    .filter(Boolean);
+  const activeDrink = DISH_MAP[state.activeMenu.drink];
+  const comboFood = DISH_MAP[state.signatureCombo.foodId] ?? activeFoods[1] ?? activeFoods[0];
+  const comboDrink = DISH_MAP[state.signatureCombo.drinkId] ?? activeDrink;
+  const comboPrice = Math.round(
+    (getDishPrice(comboFood.id, state.dishLevels[comboFood.id] ?? 1) +
+      getDishPrice(comboDrink.id, state.dishLevels[comboDrink.id] ?? 1)) *
+      1.35
+  );
 
   return (
     <div className="modal-backdrop" onClick={onClose}>
@@ -68,6 +81,35 @@ export function MenuModal({
                   </button>
                 );
               })}
+            </div>
+          </div>
+
+          {/* Signature Set Jimat Combo Picker */}
+          <div className="combo-banner-box" id="combo-picker">
+            <div>
+              <div className="item-name">
+                🍱 Signature Set Jimat Combo (+35% Bill · RM {comboPrice})
+              </div>
+              <div className="item-desc">
+                34% of customers order{' '}
+                <strong>
+                  {comboFood.emoji} {comboFood.name} + {comboDrink.emoji} {comboDrink.name}
+                </strong>{' '}
+                together!
+              </div>
+            </div>
+            <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+              {activeFoods.map((f) => (
+                <button
+                  key={f.id}
+                  className={`btn btn-sm ${
+                    state.signatureCombo.foodId === f.id ? 'btn-warm' : 'btn-ghost'
+                  }`}
+                  onClick={() => onSetCombo(f.id, activeDrink.id)}
+                >
+                  {f.emoji} {f.name.split(' ')[0]} + {activeDrink.emoji}
+                </button>
+              ))}
             </div>
           </div>
 

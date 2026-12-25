@@ -134,13 +134,15 @@ export type CustomerArchetype =
   | 'student'
   | 'office'
   | 'bola_fan'
-  | 'blogger';
+  | 'blogger'
+  | 'mak_cik_bawang';
 
 export interface Customer {
   uid: string;
   archetype: CustomerArchetype;
   name: string;
   isVip: boolean;
+  isCombo?: boolean;
   skinColor: string;
   hairColor: string;
   shirtColor: string;
@@ -311,6 +313,39 @@ export interface StreetVehicle {
   dir: 1 | -1;
 }
 
+export interface TapauOrder {
+  id: string;
+  riderName: string;
+  platform: 'GrabMakan' | 'PandaMakan' | 'ShopeeFood';
+  color: string;
+  dishIds: string[];
+  packsDone: number;
+  packsNeeded: number;
+  remaining: number;
+  duration: number;
+  rewardRm: number;
+}
+
+export interface BuskerState {
+  x: number;
+  y: number;
+  tipped: boolean;
+  musicTimer: number;
+  stayTimer: number;
+  bubbleText: string | null;
+  animPhase: number;
+}
+
+export interface BlackoutState {
+  remaining: number;
+  duration: number;
+}
+
+export interface SignatureCombo {
+  foodId: string;
+  drinkId: string;
+}
+
 export interface GameState {
   shopName: string;
   rm: number;
@@ -323,6 +358,7 @@ export interface GameState {
   cleanliness: number; // 0 .. 100
   feverMeter: number; // 0 .. 100
   feverTimer: number; // > 0 when Teh Tarik Fever is active
+  feverMultiplier: number; // 2.0, 2.5, or 3.0 based on Teh Tarik Pull challenge!
   // v2 Malaysian Atmosphere & Life
   timeOfDay: number; // 0..240 seconds (4-minute Malaysian day)
   kakiLimaUnlocked: boolean;
@@ -331,10 +367,22 @@ export interface GameState {
   oyen: OyenCatState | null;
   nextOyenIn: number;
   oyenAuraTimer: number;
+  oyenFeedsCount: number;
+  oyenAdopted: boolean;
+  oyenFeedCooldown: number;
   inspector: InspectorState | null;
   nextInspectionIn: number;
   vehicles: StreetVehicle[];
   nextVehicleIn: number;
+  // v3 Mini-Games, Combos & Street Life
+  signatureCombo: SignatureCombo;
+  tapauOrder: TapauOrder | null;
+  nextTapauIn: number;
+  tapauStreak: number;
+  busker: BuskerState | null;
+  nextBuskerIn: number;
+  blackout: BlackoutState | null;
+  nextBlackoutIn: number;
   activeMenu: Record<DishCategory, string>;
   unlockedDishes: string[];
   dishLevels: Record<string, number>; // dishId -> 1..10
@@ -363,4 +411,5 @@ export type SelectedEntity =
   | { kind: 'staff'; uid: string }
   | { kind: 'customer'; uid: string }
   | { kind: 'oyen' }
+  | { kind: 'busker' }
   | null;

@@ -773,6 +773,17 @@ export const CUSTOMER_ARCHETYPES: Record<
     tipBonus: 2.4,
     isVip: true,
   },
+  mak_cik_bawang: {
+    names: ['Mak Cik Bawang', 'Kak Kiah Gossip', 'Mak Cik Tipah'],
+    skinColors: ['#D9A072', '#C58B5B'],
+    hairColors: ['#7E22CE', '#9D174D'],
+    shirtColors: ['#9333EA', '#BE185D'],
+    orderLines: ['Eh jiran cakap sedap, betul ke?', 'Cepat sikit, nak update group!'],
+    happyLines: ['SEDAP!! Share kat group WhatsApp! 📱', 'Confirm kecoh satu taman!'],
+    impatientLines: ['Hmm lambat betul, nanti viral kang!'],
+    tipBonus: 1.75,
+    isVip: true,
+  },
 };
 
 export const EVENTS_DATA: Record<

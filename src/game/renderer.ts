@@ -3,6 +3,7 @@ import { getEntranceTile, isStove, isTable } from './pathfinding';
 import { canPlaceFurnitureAt, getDayPhaseInfo } from './simulation';
 import type {
   BuildModeState,
+  BuskerState,
   GameState,
   HygieneGrade,
   InspectorState,
@@ -10,6 +11,7 @@ import type {
   PlacedFurniture,
   SelectedEntity,
   StreetVehicle,
+  TapauOrder,
 } from './types';
 
 export const TILE_W = 78;
@@ -1407,6 +1409,201 @@ function drawCharacter(
   ctx.restore();
 }
 
+function drawTilamOyen(ctx: CanvasRenderingContext2D, gridSize: number) {
+  const { sx, sy } = tileToIso(0, Math.max(1, gridSize - 2));
+  const cy = sy + TILE_H / 2;
+  ctx.save();
+  // Cozy crimson & gold embroidered cat cushion
+  ctx.fillStyle = '#991B1B';
+  ctx.beginPath();
+  ctx.ellipse(sx, cy + 2, 18, 9.5, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.strokeStyle = '#FACC15';
+  ctx.lineWidth = 2;
+  ctx.stroke();
+  ctx.fillStyle = '#FEF3C7';
+  ctx.beginPath();
+  ctx.ellipse(sx, cy + 1, 13, 6.5, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.restore();
+}
+
+function drawTapauRider(
+  ctx: CanvasRenderingContext2D,
+  order: TapauOrder,
+  gridSize: number,
+  nowSec: number
+) {
+  const rx = gridSize - 1.1;
+  const ry = gridSize + 0.55;
+  const { sx, sy } = tileToIso(rx, ry);
+  const cy = sy + TILE_H / 2;
+  const bob = Math.sin(nowSec * 6.5) * 2;
+
+  ctx.save();
+  // Shadow
+  ctx.fillStyle = 'rgba(0,0,0,0.3)';
+  ctx.beginPath();
+  ctx.ellipse(sx, cy + 4, 17, 8, 0, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Parked motorbike + colored delivery thermal bag
+  ctx.fillStyle = '#1E293B';
+  ctx.beginPath();
+  ctx.arc(sx - 9, cy + 2, 4.5, 0, Math.PI * 2);
+  ctx.arc(sx + 8, cy - 2, 4.5, 0, Math.PI * 2);
+  ctx.fill();
+  // Thermal delivery box
+  drawIsoBox(ctx, sx - 9, cy - 11, 18, 9, 13, order.color, order.color, '#111827');
+  // Rider jacket & helmet
+  ctx.fillStyle = order.color;
+  drawRoundedRect(ctx, sx + 1, cy - 24, 13, 14, 4);
+  ctx.fill();
+  ctx.fillStyle = '#F8FAFC';
+  ctx.beginPath();
+  ctx.arc(sx + 7, cy - 30, 6, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = '#0F172A';
+  ctx.fillRect(sx + 3, cy - 31.5, 6, 3);
+
+  // Pulsing "🛵 TAPAU!" action badge
+  ctx.fillStyle = order.color;
+  drawRoundedRect(ctx, sx - 28, cy - 52 + bob, 58, 16, 8);
+  ctx.fill();
+  ctx.strokeStyle = '#FEF08A';
+  ctx.lineWidth = 1.4;
+  ctx.stroke();
+  ctx.fillStyle = '#FFFFFF';
+  ctx.font = '800 8px "Plus Jakarta Sans", sans-serif';
+  ctx.textAlign = 'center';
+  ctx.fillText(`🛵 TAPAU ${order.packsDone}/${order.packsNeeded}`, sx + 1, cy - 41.5 + bob);
+  ctx.restore();
+}
+
+function drawBusker(
+  ctx: CanvasRenderingContext2D,
+  busker: BuskerState,
+  selected: boolean,
+  nowSec: number
+) {
+  const { sx, sy } = tileToIso(busker.x, busker.y);
+  const baseY = sy + TILE_H / 2 + 2;
+  const sway = busker.musicTimer > 0 ? Math.sin(busker.animPhase) * 2.5 : 0;
+
+  ctx.save();
+  if (selected) {
+    ctx.strokeStyle = '#FFD166';
+    ctx.lineWidth = 2.2;
+    ctx.beginPath();
+    ctx.ellipse(sx, baseY + 2, 16, 8, 0, 0, Math.PI * 2);
+    ctx.stroke();
+  }
+  ctx.fillStyle = 'rgba(0,0,0,0.28)';
+  ctx.beginPath();
+  ctx.ellipse(sx, baseY + 2, 13, 6, 0, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Mini street amp box next to busker
+  drawIsoBox(ctx, sx - 16, baseY - 2, 14, 7, 11, '#334155', '#1E293B', '#0F172A');
+
+  // Musician legs & denim jacket
+  ctx.strokeStyle = '#1E293B';
+  ctx.lineWidth = 3.2;
+  ctx.beginPath();
+  ctx.moveTo(sx - 3, baseY - 8);
+  ctx.lineTo(sx - 4, baseY);
+  ctx.moveTo(sx + 3, baseY - 8);
+  ctx.lineTo(sx + 4, baseY);
+  ctx.stroke();
+
+  ctx.fillStyle = '#3B82F6';
+  drawRoundedRect(ctx, sx - 8 + sway * 0.4, baseY - 23, 16, 15, 5);
+  ctx.fill();
+
+  // Head + cool beanie
+  ctx.fillStyle = '#C98E5E';
+  ctx.beginPath();
+  ctx.arc(sx + sway * 0.6, baseY - 30, 8, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = '#B91C1C';
+  ctx.beginPath();
+  ctx.arc(sx + sway * 0.6, baseY - 33, 8, Math.PI, 0);
+  ctx.fill();
+
+  // Acoustic wooden guitar across torso!
+  ctx.save();
+  ctx.translate(sx + 3 + sway * 0.5, baseY - 15);
+  ctx.rotate(-0.35 + sway * 0.04);
+  ctx.fillStyle = '#D97706';
+  ctx.beginPath();
+  ctx.ellipse(-2, 0, 7, 5, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = '#451A03';
+  ctx.beginPath();
+  ctx.arc(-1, 0, 2, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.strokeStyle = '#78350F';
+  ctx.lineWidth = 2.4;
+  ctx.beginPath();
+  ctx.moveTo(4, 0);
+  ctx.lineTo(15, 0);
+  ctx.stroke();
+  ctx.restore();
+
+  // Interactive prompt badge
+  if (busker.musicTimer <= 0) {
+    const bob = Math.sin(nowSec * 5.5) * 2;
+    ctx.fillStyle = 'rgba(30, 64, 175, 0.94)';
+    drawRoundedRect(ctx, sx - 28, baseY - 56 + bob, 56, 15, 7);
+    ctx.fill();
+    ctx.fillStyle = '#FEF08A';
+    ctx.font = '800 7.5px "Plus Jakarta Sans", sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText('🎸 TIP RM 10', sx, baseY - 46 + bob);
+  } else if (busker.bubbleText) {
+    drawSpeechBubble(ctx, sx, baseY - 64, busker.bubbleText);
+  }
+  ctx.restore();
+}
+
+function drawFuseBox(ctx: CanvasRenderingContext2D, gridSize: number, nowSec: number) {
+  const anchor = tileToIso(0, Math.min(2, gridSize - 1));
+  const fx = anchor.sx + 2;
+  const fy = anchor.sy - 52;
+  const blink = Math.sin(nowSec * 12) > 0;
+
+  ctx.save();
+  // Glowing spotlight halo around fuse box during blackout
+  const g = ctx.createRadialGradient(fx, fy, 4, fx, fy, 36);
+  g.addColorStop(0, blink ? 'rgba(250, 204, 21, 0.85)' : 'rgba(239, 68, 68, 0.75)');
+  g.addColorStop(1, 'rgba(250, 204, 21, 0)');
+  ctx.fillStyle = g;
+  ctx.beginPath();
+  ctx.arc(fx, fy, 36, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.fillStyle = '#334155';
+  drawRoundedRect(ctx, fx - 12, fy - 14, 24, 26, 4);
+  ctx.fill();
+  ctx.strokeStyle = blink ? '#FACC15' : '#EF4444';
+  ctx.lineWidth = 2.5;
+  ctx.stroke();
+
+  ctx.fillStyle = '#FEF08A';
+  ctx.font = '700 13px sans-serif';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText('⚡', fx, fy - 1);
+
+  ctx.fillStyle = '#DC2626';
+  drawRoundedRect(ctx, fx - 26, fy - 32, 52, 14, 7);
+  ctx.fill();
+  ctx.fillStyle = '#FFFFFF';
+  ctx.font = '800 7.5px "Plus Jakarta Sans", sans-serif';
+  ctx.fillText('⚡ FIX TNB!', fx, fy - 24.5);
+  ctx.restore();
+}
+
 export function renderGameCanvas(
   ctx: CanvasRenderingContext2D,
   width: number,
@@ -1420,10 +1617,14 @@ export function renderGameCanvas(
   const nowSec = nowMs / 1000;
   const theme = FLOOR_THEME_MAP[state.floorTheme] ?? FLOOR_THEME_MAP.kopitiam_jade;
   const day = getDayPhaseInfo(state.timeOfDay);
+  const isBlackout = Boolean(state.blackout);
 
   // 1. Dynamic Malaysian Day/Night Street Backdrop
   const bgGrad = ctx.createLinearGradient(0, 0, 0, height);
-  if (state.activeEvent?.type === 'hujan_lebat') {
+  if (isBlackout) {
+    bgGrad.addColorStop(0, '#070912');
+    bgGrad.addColorStop(1, '#04050B');
+  } else if (state.activeEvent?.type === 'hujan_lebat') {
     bgGrad.addColorStop(0, '#1D2E3D');
     bgGrad.addColorStop(1, '#121D27');
   } else if (state.feverTimer > 0) {
@@ -1439,33 +1640,33 @@ export function renderGameCanvas(
     bgGrad.addColorStop(0, '#1F253A');
     bgGrad.addColorStop(1, '#131724');
   } else {
-    // Supper 2AM deep night
     bgGrad.addColorStop(0, '#121728');
     bgGrad.addColorStop(1, '#090C16');
   }
   ctx.fillStyle = bgGrad;
   ctx.fillRect(0, 0, width, height);
 
-  // Warm ambient glow behind restaurant (stronger cozy beacon at night!)
-  const glowGrad = ctx.createRadialGradient(
-    width / 2 + camera.x,
-    height / 2 + camera.y,
-    30,
-    width / 2 + camera.x,
-    height / 2 + camera.y,
-    Math.max(width, height) * 0.62
-  );
-  glowGrad.addColorStop(
-    0,
-    state.feverTimer > 0
-      ? 'rgba(255, 196, 77, 0.30)'
-      : day.isNight
-      ? 'rgba(255, 186, 94, 0.22)'
-      : 'rgba(244, 192, 128, 0.16)'
-  );
-  glowGrad.addColorStop(1, 'rgba(0,0,0,0)');
-  ctx.fillStyle = glowGrad;
-  ctx.fillRect(0, 0, width, height);
+  if (!isBlackout) {
+    const glowGrad = ctx.createRadialGradient(
+      width / 2 + camera.x,
+      height / 2 + camera.y,
+      30,
+      width / 2 + camera.x,
+      height / 2 + camera.y,
+      Math.max(width, height) * 0.62
+    );
+    glowGrad.addColorStop(
+      0,
+      state.feverTimer > 0
+        ? 'rgba(255, 196, 77, 0.30)'
+        : day.isNight
+        ? 'rgba(255, 186, 94, 0.22)'
+        : 'rgba(244, 192, 128, 0.16)'
+    );
+    glowGrad.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.fillStyle = glowGrad;
+    ctx.fillRect(0, 0, width, height);
+  }
 
   // Transform into isometric camera space
   ctx.save();
@@ -1507,7 +1708,7 @@ export function renderGameCanvas(
     state.hygieneGrade,
     nowSec,
     state.feverTimer > 0,
-    day.isNight
+    day.isNight && !isBlackout
   );
 
   // 4. Checkered Kopitiam Floor Tiles
@@ -1520,16 +1721,21 @@ export function renderGameCanvas(
     }
   }
 
+  // Adopted Oyen's cozy Tilam Oyen Cat Bed!
+  if (state.oyenAdopted) {
+    drawTilamOyen(ctx, state.gridSize);
+  }
+
   // 5. Asphalt Street + Kaki Lima Sidewalk
   drawRoadAndKakiLima(
     ctx,
     state.gridSize,
     state.kakiLimaUnlocked,
     buildMode.active,
-    day.isNight
+    day.isNight || isBlackout
   );
 
-  // 6. Build Mode Ghost Tile Preview (supports indoor + unlocked Kaki Lima!)
+  // 6. Build Mode Ghost Tile Preview
   if (buildMode.active && buildMode.hoverTile && buildMode.selectedDefId) {
     const { tx, ty } = buildMode.hoverTile;
     const maxY = state.kakiLimaUnlocked ? state.gridSize + 1 : state.gridSize;
@@ -1556,7 +1762,7 @@ export function renderGameCanvas(
     }
   }
 
-  // 7. Depth-sorted render queue (Furniture + Staff + Customers + Oyen + Inspector + Crates)
+  // 7. Depth-sorted render queue
   type Drawable = { depth: number; draw: () => void };
   const drawables: Drawable[] = [];
   const isBolaEvent = state.activeEvent?.type === 'bola_match';
@@ -1566,7 +1772,7 @@ export function renderGameCanvas(
     const isSel = selected?.kind === 'furniture' && selected.uid === f.uid;
     drawables.push({
       depth: f.tx + f.ty + 0.1,
-      draw: () => drawFurnitureItem(ctx, f, nowSec, isSel, isBolaEvent, day.isNight),
+      draw: () => drawFurnitureItem(ctx, f, nowSec, isSel, isBolaEvent, day.isNight && !isBlackout),
     });
   }
 
@@ -1618,7 +1824,6 @@ export function renderGameCanvas(
     });
   }
 
-  // Kucing Oyen!
   if (state.oyen) {
     const oyen = state.oyen;
     drawables.push({
@@ -1627,7 +1832,22 @@ export function renderGameCanvas(
     });
   }
 
-  // DBKL Inspector!
+  if (state.busker) {
+    const busker = state.busker;
+    drawables.push({
+      depth: busker.x + busker.y + 0.43,
+      draw: () => drawBusker(ctx, busker, selected?.kind === 'busker', nowSec),
+    });
+  }
+
+  if (state.tapauOrder) {
+    const order = state.tapauOrder;
+    drawables.push({
+      depth: state.gridSize * 2 + 0.5,
+      draw: () => drawTapauRider(ctx, order, state.gridSize, nowSec),
+    });
+  }
+
   if (state.inspector && state.inspector.phase !== 'warning') {
     const insp = state.inspector;
     drawables.push({
@@ -1636,7 +1856,6 @@ export function renderGameCanvas(
     });
   }
 
-  // Collectible Ingredient Crates
   for (const cr of state.crates) {
     const ing = INGREDIENTS[cr.ingredientId];
     drawables.push({
@@ -1668,14 +1887,30 @@ export function renderGameCanvas(
     state.gridSize,
     state.kakiLimaUnlocked,
     state.canopyUnlocked,
-    day.isNight,
+    day.isNight && !isBlackout,
     nowSec
   );
 
-  // 9. Passing Malaysian Street Traffic (Kapcai Motorbikes & Myvi Cars)
-  drawStreetVehicles(ctx, state.vehicles, state.gridSize, day.isNight);
+  // 9. Passing Malaysian Street Traffic
+  drawStreetVehicles(ctx, state.vehicles, state.gridSize, day.isNight || isBlackout);
 
-  // 10. Particles
+  // 10. TNB Blackout Customer Phone Flashlights & Blinking Wall Fuse Box!
+  if (isBlackout) {
+    for (const c of state.customers) {
+      if (c.state === 'using_toilet') continue;
+      const p = tileToIso(c.x, c.y);
+      const fl = ctx.createRadialGradient(p.sx, p.sy, 2, p.sx, p.sy, 32);
+      fl.addColorStop(0, 'rgba(255, 252, 220, 0.72)');
+      fl.addColorStop(1, 'rgba(255, 252, 220, 0)');
+      ctx.fillStyle = fl;
+      ctx.beginPath();
+      ctx.arc(p.sx, p.sy, 32, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    drawFuseBox(ctx, state.gridSize, nowSec);
+  }
+
+  // 11. Particles
   for (const pt of state.particles) {
     const iso = tileToIso(pt.x, pt.y);
     const alpha = Math.max(0, pt.life / pt.maxLife);
@@ -1688,7 +1923,7 @@ export function renderGameCanvas(
     ctx.restore();
   }
 
-  // 11. Floating Feedback Texts
+  // 12. Floating Feedback Texts
   for (const ft of state.floatingTexts) {
     const iso = tileToIso(ft.x, ft.y);
     const alpha = Math.min(1, (ft.life / ft.maxLife) * 1.6);
@@ -1707,8 +1942,13 @@ export function renderGameCanvas(
 
   ctx.restore();
 
-  // 12. Subtle Night Vignette / Warm Cozy Tint
-  if (day.isNight) {
+  // 13. Subtle Night Vignette OR TNB Blackout Dim Overlay
+  if (isBlackout) {
+    ctx.save();
+    ctx.fillStyle = 'rgba(5, 8, 22, 0.44)';
+    ctx.fillRect(0, 0, width, height);
+    ctx.restore();
+  } else if (day.isNight) {
     ctx.save();
     ctx.fillStyle =
       day.phase === 'supper' ? 'rgba(10, 18, 42, 0.14)' : 'rgba(20, 24, 52, 0.08)';
@@ -1716,7 +1956,7 @@ export function renderGameCanvas(
     ctx.restore();
   }
 
-  // 13. Screen-space Weather Effect: Hujan Lebat Rain Streaks!
+  // 14. Screen-space Weather Effect: Hujan Lebat Rain Streaks!
   if (state.activeEvent?.type === 'hujan_lebat') {
     ctx.save();
     ctx.strokeStyle = 'rgba(174, 224, 248, 0.38)';
@@ -1742,13 +1982,24 @@ export function hitTestCanvas(
   state: GameState,
   camera: CameraState
 ):
+  | { kind: 'fusebox' }
   | { kind: 'crate'; id: string }
+  | { kind: 'tapau' }
   | { kind: 'oyen' }
+  | { kind: 'busker' }
   | { kind: 'staff'; uid: string }
   | { kind: 'customer'; uid: string }
   | { kind: 'furniture'; uid: string }
   | null {
-  // 1. Crates first
+  // 0. TNB Blackout Wall Fuse Box (highest priority when active!)
+  if (state.blackout) {
+    const p = worldToScreen(0, Math.min(2, state.gridSize - 1), width, height, camera, state.gridSize);
+    if (Math.hypot(clientX - p.sx, clientY - (p.sy - 52 * camera.zoom)) < 36 * camera.zoom) {
+      return { kind: 'fusebox' };
+    }
+  }
+
+  // 1. Crates
   for (const cr of state.crates) {
     const p = worldToScreen(cr.x, cr.y, width, height, camera, state.gridSize);
     if (Math.hypot(clientX - p.sx, clientY - (p.sy + 4 * camera.zoom)) < 28 * camera.zoom) {
@@ -1756,7 +2007,22 @@ export function hitTestCanvas(
     }
   }
 
-  // 2. Kucing Oyen!
+  // 2. Parked Tapau Delivery Rider
+  if (state.tapauOrder) {
+    const p = worldToScreen(
+      state.gridSize - 1.1,
+      state.gridSize + 0.55,
+      width,
+      height,
+      camera,
+      state.gridSize
+    );
+    if (Math.hypot(clientX - p.sx, clientY - (p.sy - 12 * camera.zoom)) < 36 * camera.zoom) {
+      return { kind: 'tapau' };
+    }
+  }
+
+  // 3. Kucing Oyen!
   if (state.oyen) {
     const p = worldToScreen(state.oyen.x, state.oyen.y, width, height, camera, state.gridSize);
     if (Math.hypot(clientX - p.sx, clientY - (p.sy + 6 * camera.zoom)) < 28 * camera.zoom) {
@@ -1764,7 +2030,15 @@ export function hitTestCanvas(
     }
   }
 
-  // 3. Staff
+  // 4. Kaki Lima Busker!
+  if (state.busker) {
+    const p = worldToScreen(state.busker.x, state.busker.y, width, height, camera, state.gridSize);
+    if (Math.hypot(clientX - p.sx, clientY - (p.sy - 10 * camera.zoom)) < 30 * camera.zoom) {
+      return { kind: 'busker' };
+    }
+  }
+
+  // 5. Staff
   for (const s of state.staff) {
     const p = worldToScreen(s.x, s.y, width, height, camera, state.gridSize);
     if (Math.hypot(clientX - p.sx, clientY - (p.sy - 8 * camera.zoom)) < 24 * camera.zoom) {
@@ -1772,7 +2046,7 @@ export function hitTestCanvas(
     }
   }
 
-  // 4. Customers
+  // 6. Customers
   for (const c of state.customers) {
     if (c.state === 'using_toilet') continue;
     const p = worldToScreen(c.x, c.y, width, height, camera, state.gridSize);
@@ -1781,7 +2055,7 @@ export function hitTestCanvas(
     }
   }
 
-  // 5. Furniture via exact isometric tile (includes Kaki Lima row!)
+  // 7. Furniture via exact isometric tile
   const tile = screenToTile(clientX, clientY, width, height, camera, state.gridSize);
   const furn = state.furniture.find((f) => f.tx === tile.tx && f.ty === tile.ty);
   if (furn) {

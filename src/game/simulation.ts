@@ -204,6 +204,9 @@ function getAvailableSeats(state: GameState): Array<{ chair: PlacedFurniture; ta
 
 function pickCustomerArchetype(state: GameState): CustomerArchetype {
   const day = getDayPhaseInfo(state.timeOfDay);
+  if (Math.random() < 0.085 && !state.customers.some((c) => c.archetype === 'mak_cik_bawang')) {
+    return 'mak_cik_bawang';
+  }
   if (state.activeEvent?.type === 'bola_match' && Math.random() < 0.55) {
     return 'bola_fan';
   }
@@ -232,7 +235,6 @@ function spawnCustomer(state: GameState, blocked: Set<string>) {
   const startTile = allowKL ? getSidewalkEntranceTile(state.gridSize) : getEntranceTile(state.gridSize);
   const day = getDayPhaseInfo(state.timeOfDay);
 
-  // At Malam/Supper, prefer Kaki Lima outdoor seats when available!
   let chosen = pick(seats);
   if (day.isNight) {
     const outdoor = seats.filter((s) => s.chair.ty >= state.gridSize);
@@ -256,16 +258,26 @@ function spawnCustomer(state: GameState, blocked: Set<string>) {
   const archetype = pickCustomerArchetype(state);
   const info = CUSTOMER_ARCHETYPES[archetype];
 
-  const categories: DishCategory[] = ['starter', 'main', 'dessert', 'drink'];
-  let chosenCat = pick(categories);
-  if (state.activeEvent?.type === 'hujan_lebat' && Math.random() < 0.5) {
-    chosenCat = Math.random() < 0.6 ? 'drink' : 'main';
-  } else if (day.phase === 'pagi' && Math.random() < 0.5) {
-    chosenCat = Math.random() < 0.5 ? 'starter' : 'drink';
-  } else if (day.phase === 'tengah_hari' && Math.random() < 0.5) {
-    chosenCat = 'main';
+  // 34% chance customer orders the shop's Signature Set Jimat Combo!
+  const activeValues = Object.values(state.activeMenu);
+  const comboReady =
+    activeValues.includes(state.signatureCombo.foodId) &&
+    activeValues.includes(state.signatureCombo.drinkId);
+  const isCombo = comboReady && Math.random() < 0.34;
+
+  let dishId = state.signatureCombo.foodId;
+  if (!isCombo) {
+    const categories: DishCategory[] = ['starter', 'main', 'dessert', 'drink'];
+    let chosenCat = pick(categories);
+    if (state.activeEvent?.type === 'hujan_lebat' && Math.random() < 0.5) {
+      chosenCat = Math.random() < 0.6 ? 'drink' : 'main';
+    } else if (day.phase === 'pagi' && Math.random() < 0.5) {
+      chosenCat = Math.random() < 0.5 ? 'starter' : 'drink';
+    } else if (day.phase === 'tengah_hari' && Math.random() < 0.5) {
+      chosenCat = 'main';
+    }
+    dishId = state.activeMenu[chosenCat] ?? 'nasi_lemak';
   }
-  const dishId = state.activeMenu[chosenCat] ?? 'nasi_lemak';
 
   const uid = makeUid('cust');
   chosen.chair.reservedBy = uid;
@@ -275,6 +287,7 @@ function spawnCustomer(state: GameState, blocked: Set<string>) {
     archetype,
     name: pick(info.names),
     isVip: Boolean(info.isVip),
+    isCombo,
     skinColor: pick(info.skinColors),
     hairColor: pick(info.hairColors),
     shirtColor: pick(info.shirtColors),
@@ -288,12 +301,17 @@ function spawnCustomer(state: GameState, blocked: Set<string>) {
     dishId,
     orderTaken: false,
     patience: 100,
-    maxPatience: info.isVip ? 38 : 52,
+    maxPatience: archetype === 'mak_cik_bawang' ? 36 : info.isVip ? 38 : 52,
     eatTimer: 0,
     eatDuration: 5.5 + Math.random() * 2.0,
     wantsToilet: Math.random() < 0.28,
-    bubbleText: info.isVip ? 'VIP Review time! 📸' : null,
-    bubbleEmoji: info.isVip ? '⭐' : null,
+    bubbleText:
+      archetype === 'mak_cik_bawang'
+        ? 'Eh jiran cakap viral ke? 🗣️'
+        : info.isVip
+        ? 'VIP Review time! 📸'
+        : null,
+    bubbleEmoji: archetype === 'mak_cik_bawang' ? '🗣️' : info.isVip ? '⭐' : null,
     bubbleTimer: info.isVip ? 3.5 : 0,
     animPhase: Math.random() * Math.PI * 2,
     facing: 1,
@@ -377,7 +395,8 @@ function updateCustomers(state: GameState, dt: number, blocked: Set<string>) {
         c.path = findPath({ tx: c.x, ty: c.y }, exitTile, state.gridSize, blocked, false, allowKL);
         continue;
       }
-      const drainRate = (100 / c.maxPatience) * (state.feverTimer > 0 ? 0.5 : 1);
+      const buskerCalm = state.busker && state.busker.musicTimer > 0 ? 0.5 : 1.0;
+      const drainRate = (100 / c.maxPatience) * (state.feverTimer > 0 ? 0.5 : 1) * buskerCalm;
       c.patience = Math.max(0, c.patience - drainRate * dt);
 
       if (c.patience < 38 && !c.bubbleText) {
@@ -393,11 +412,20 @@ function updateCustomers(state: GameState, dt: number, blocked: Set<string>) {
         c.seatUid = null;
         c.state = 'leaving';
         c.satisfied = false;
-        c.bubbleText = 'Lama sangat lah!';
-        c.bubbleEmoji = '😠';
-        c.bubbleTimer = 3.0;
-        state.popularity = Math.max(1, state.popularity - 0.45);
-        spawnFloatingText(state, c.x, c.y, '-0.5★ Slow!', '#FF6B6B', 0.95);
+        const isBawang = c.archetype === 'mak_cik_bawang';
+        c.bubbleText = isBawang ? 'Nanti saya cerita kat group!' : 'Lama sangat lah!';
+        c.bubbleEmoji = isBawang ? '🗣️' : '😠';
+        c.bubbleTimer = 3.2;
+        const popLoss = isBawang ? 1.2 : 0.45;
+        state.popularity = Math.max(1, state.popularity - popLoss);
+        spawnFloatingText(
+          state,
+          c.x,
+          c.y,
+          isBawang ? '-1.2★ Mak Cik Complain!' : '-0.5★ Slow!',
+          '#FF6B6B',
+          1.0
+        );
         c.path = findPath({ tx: c.x, ty: c.y }, exitTile, state.gridSize, blocked, false, allowKL);
       }
     } else if (c.state === 'eating') {
@@ -411,6 +439,13 @@ function updateCustomers(state: GameState, dt: number, blocked: Set<string>) {
         let earnings = getDishPrice(c.dishId, dishLv);
         let xpGain = getDishXp(c.dishId, dishLv);
         const info = CUSTOMER_ARCHETYPES[c.archetype];
+
+        // Signature Combo (Set Jimat) adds drink value + 35% bundle bonus!
+        if (c.isCombo) {
+          const drinkLv = state.dishLevels[state.signatureCombo.drinkId] ?? 1;
+          earnings = Math.round((earnings + getDishPrice(state.signatureCombo.drinkId, drinkLv)) * 1.35);
+          xpGain += 5;
+        }
 
         const patienceMult = 0.9 + (c.patience / 100) * 0.4;
         const popMult = 1 + state.popularity * 0.012;
@@ -446,10 +481,11 @@ function updateCustomers(state: GameState, dt: number, blocked: Set<string>) {
         const isOutdoorSeat = seat ? seat.ty >= state.gridSize : false;
         const kakiLimaMult = isOutdoorSeat && day.isNight ? 1.3 : 1.0;
 
-        // DBKL Gred A (+15%) & Oyen Purr Aura (+20%) & Teh Tarik Fever (2x)
+        // DBKL Gred A (+15%), Oyen Purr Aura (+20%) / Adopted Mascot (+10%), Teh Tarik Fever (2x..3x)
         const gradeMult = state.hygieneGrade === 'A' ? 1.15 : 1.0;
-        const oyenMult = state.oyenAuraTimer > 0 ? 1.2 : 1.0;
-        const feverMult = state.feverTimer > 0 ? 2.0 : 1.0;
+        const oyenMult =
+          state.oyenAuraTimer > 0 ? 1.2 : state.oyenAdopted ? 1.1 : 1.0;
+        const feverMult = state.feverTimer > 0 ? state.feverMultiplier : 1.0;
 
         earnings = Math.max(
           3,
@@ -467,6 +503,14 @@ function updateCustomers(state: GameState, dt: number, blocked: Set<string>) {
           )
         );
 
+        // Mak Cik Bawang Happy Viral WhatsApp Blast!
+        if (c.archetype === 'mak_cik_bawang') {
+          earnings += 35;
+          state.popularity = Math.min(50, state.popularity + 3.0);
+          spawnFloatingText(state, c.x, c.y + 0.25, '📱 VIRAL WHATSAPP! +3.0★', '#E879F9', 1.22);
+          spawnParticles(state, c.x, c.y, 'sparkle', 10);
+        }
+
         state.rm += earnings;
         state.stats.rm_earned += earnings;
         state.stats.dishes_served += 1;
@@ -480,7 +524,9 @@ function updateCustomers(state: GameState, dt: number, blocked: Set<string>) {
 
         const suffix =
           state.feverTimer > 0
-            ? ' 🔥'
+            ? ` 🔥${state.feverMultiplier}×`
+            : c.isCombo
+            ? ' 🍱COMBO'
             : isOutdoorSeat && day.isNight
             ? ' 🌙'
             : state.oyenAuraTimer > 0
@@ -492,10 +538,10 @@ function updateCustomers(state: GameState, dt: number, blocked: Set<string>) {
           c.x,
           c.y,
           `+RM ${earnings}${suffix}`,
-          c.isVip ? '#FFE066' : '#A7F3A0',
-          c.isVip ? 1.25 : 1.05
+          c.isCombo ? '#FDE047' : c.isVip ? '#FFE066' : '#A7F3A0',
+          c.isVip || c.isCombo ? 1.22 : 1.05
         );
-        spawnParticles(state, c.x, c.y, 'coin', c.isVip ? 8 : 4);
+        spawnParticles(state, c.x, c.y, 'coin', c.isVip || c.isCombo ? 8 : 4);
         sound.playCash();
 
         if (Math.random() < (c.isVip ? 0.85 : 0.28) && state.crates.length < 5) {
@@ -962,41 +1008,49 @@ function handleCleaningStep(state: GameState, s: StaffMember, dt: number, moveSp
   }
 }
 
-// KUCING OYEN (Wandering Malaysian Street Celebrity)
+// KUCING OYEN (Wandering Malaysian Street Celebrity -> Permanent Adopted Mascot!)
 function updateOyen(state: GameState, dt: number, blocked: Set<string>) {
   if (state.oyenAuraTimer > 0) {
     state.oyenAuraTimer = Math.max(0, state.oyenAuraTimer - dt);
+  }
+  if (state.oyenFeedCooldown > 0) {
+    state.oyenFeedCooldown = Math.max(0, state.oyenFeedCooldown - dt);
+    if (state.oyenFeedCooldown === 0 && state.oyen && state.oyenAdopted) {
+      state.oyen.fed = false;
+    }
   }
 
   if (!state.oyen) {
     state.nextOyenIn -= dt;
     if (state.nextOyenIn <= 0) {
       const startTile = getSidewalkEntranceTile(state.gridSize);
-      // Pick a cozy spot on Kaki Lima or just inside the door
-      const candidates = [
-        { tx: Math.max(0, startTile.tx - 2), ty: state.gridSize },
-        { tx: Math.min(state.gridSize - 1, startTile.tx + 2), ty: state.gridSize },
-        { tx: startTile.tx, ty: state.gridSize - 2 },
-        { tx: Math.max(1, startTile.tx - 1), ty: state.gridSize - 1 },
-      ].filter((pt) => !blocked.has(`${pt.tx},${pt.ty}`));
+      const bedSpot = { tx: 0, ty: Math.max(1, state.gridSize - 2) };
+      const candidates = state.oyenAdopted
+        ? [bedSpot]
+        : [
+            { tx: Math.max(0, startTile.tx - 2), ty: state.gridSize },
+            { tx: Math.min(state.gridSize - 1, startTile.tx + 2), ty: state.gridSize },
+            { tx: startTile.tx, ty: state.gridSize - 2 },
+            { tx: Math.max(1, startTile.tx - 1), ty: state.gridSize - 1 },
+          ].filter((pt) => !blocked.has(`${pt.tx},${pt.ty}`));
 
       const spot = candidates.length > 0 ? pick(candidates) : { tx: startTile.tx, ty: state.gridSize };
       const path = findPath(startTile, spot, state.gridSize, blocked, false, true);
 
       state.oyen = {
-        x: 0.2,
-        y: state.gridSize,
-        path: [{ tx: startTile.tx, ty: state.gridSize }, ...path],
-        state: 'entering',
-        stayTimer: 28,
+        x: state.oyenAdopted ? bedSpot.tx : 0.2,
+        y: state.oyenAdopted ? bedSpot.ty : state.gridSize,
+        path: state.oyenAdopted ? [] : [{ tx: startTile.tx, ty: state.gridSize }, ...path],
+        state: state.oyenAdopted ? 'hanging_out' : 'entering',
+        stayTimer: state.oyenAdopted ? 9999 : 28,
         petted: false,
         fed: false,
-        bubbleText: 'Meow~ ada ikan bilis? 🐈',
+        bubbleText: state.oyenAdopted ? 'Oyen jaga kedai! 🐾👑' : 'Meow~ ada ikan bilis? 🐈',
         bubbleTimer: 4.5,
         animPhase: 0,
         facing: 1,
       };
-      sound.playMeow();
+      if (!state.oyenAdopted) sound.playMeow();
     }
     return;
   }
@@ -1014,13 +1068,17 @@ function updateOyen(state: GameState, dt: number, blocked: Set<string>) {
       oyen.bubbleTimer = 4.2;
     }
   } else if (oyen.state === 'hanging_out') {
-    oyen.stayTimer -= dt;
+    if (!state.oyenAdopted) {
+      oyen.stayTimer -= dt;
+    }
     oyen.animPhase += dt * 3;
-    if (Math.random() < dt * 0.2 && !oyen.bubbleText) {
-      oyen.bubbleText = pick(['Meow~ 🐾', 'Nak ikan bilis...', 'Purrrr~']);
+    if (Math.random() < dt * 0.16 && !oyen.bubbleText) {
+      oyen.bubbleText = state.oyenAdopted
+        ? pick(['Purrrr~ Tilam selesa! 🐾', 'Boss Oyen here 👑', 'Nak ikan bilis~'])
+        : pick(['Meow~ 🐾', 'Nak ikan bilis...', 'Purrrr~']);
       oyen.bubbleTimer = 2.6;
     }
-    if (oyen.stayTimer <= 0) {
+    if (!state.oyenAdopted && oyen.stayTimer <= 0) {
       oyen.state = 'leaving';
       oyen.bubbleText = 'Bye meow! 🐾';
       oyen.bubbleTimer = 2.5;
@@ -1071,9 +1129,19 @@ export function feedOyen(state: GameState): boolean {
   oyen.petted = true;
   oyen.stayTimer = Math.max(oyen.stayTimer, 14);
   state.oyenAuraTimer = 30;
+  state.oyenFeedsCount += 1;
+  state.oyenFeedCooldown = 55;
   state.popularity = Math.min(50, state.popularity + 1.0);
 
-  // Drop a lucky Pasar ingredient gift!
+  // Adopt Oyen permanently after 3 feeds!
+  if (state.oyenFeedsCount >= 3 && !state.oyenAdopted) {
+    state.oyenAdopted = true;
+    oyen.stayTimer = 9999;
+    spawnFloatingText(state, oyen.x, oyen.y + 0.2, '👑 OYEN ADOPTED! Tilam Oyen Unlocked!', '#FFE066', 1.3);
+    spawnParticles(state, oyen.x, oyen.y, 'coin', 12);
+    sound.playLevelUp();
+  }
+
   const dropIng = pick(INGREDIENT_LIST).id;
   state.crates.push({
     id: makeUid('crate'),
@@ -1085,12 +1153,202 @@ export function feedOyen(state: GameState): boolean {
     bobPhase: 0,
   });
 
-  oyen.bubbleText = 'Ikan bilis padu!! 🐟❤️';
-  oyen.bubbleTimer = 4.0;
+  oyen.bubbleText = state.oyenAdopted
+    ? 'Oyen sayang Boss! 🐾👑'
+    : `Ikan bilis padu! (${state.oyenFeedsCount}/3 to Adopt)`;
+  oyen.bubbleTimer = 4.2;
   spawnFloatingText(state, oyen.x, oyen.y, '🐈 OYEN AURA! +20% Tips (30s)', '#FFD166', 1.2);
   spawnParticles(state, oyen.x, oyen.y, 'heart', 10);
   spawnParticles(state, oyen.x, oyen.y, 'sparkle', 8);
   sound.playMeow();
+  return true;
+}
+
+// TAPAU & DELIVERY RIDER COUNTER (Abang Rider Express Queue!)
+function updateTapau(state: GameState, dt: number) {
+  if (state.tapauOrder) {
+    state.tapauOrder.remaining -= dt;
+    if (state.tapauOrder.remaining <= 0) {
+      state.tapauOrder = null;
+      state.tapauStreak = 0;
+      state.nextTapauIn = 26 + Math.random() * 14;
+    }
+    return;
+  }
+
+  state.nextTapauIn -= dt;
+  if (state.nextTapauIn <= 0) {
+    const platforms: Array<{ name: 'GrabMakan' | 'PandaMakan' | 'ShopeeFood'; color: string }> = [
+      { name: 'GrabMakan', color: '#16A34A' },
+      { name: 'PandaMakan', color: '#E11D48' },
+      { name: 'ShopeeFood', color: '#EA580C' },
+    ];
+    const plat = pick(platforms);
+    const riderNames = ['Abang Zul', 'Bro Amirul', 'Khai Rider', 'Firdaus', 'Siva Express'];
+    const d1 = state.activeMenu.main;
+    const d2 = state.activeMenu.drink;
+    const packsNeeded = 3 + (state.tapauStreak >= 3 ? 1 : 0);
+    const basePrice =
+      getDishPrice(d1, state.dishLevels[d1] ?? 1) + getDishPrice(d2, state.dishLevels[d2] ?? 1);
+    const streakBonus = 1 + Math.min(1.0, state.tapauStreak * 0.25);
+    const rewardRm = Math.round(basePrice * 1.65 * streakBonus);
+
+    state.tapauOrder = {
+      id: makeUid('tapau'),
+      riderName: pick(riderNames),
+      platform: plat.name,
+      color: plat.color,
+      dishIds: [d1, d2],
+      packsDone: 0,
+      packsNeeded,
+      remaining: 26,
+      duration: 26,
+      rewardRm,
+    };
+    sound.playOrderPop();
+  }
+}
+
+export function packTapauOrder(state: GameState): { completed: boolean; rewardRm?: number } {
+  const order = state.tapauOrder;
+  if (!order) return { completed: false };
+
+  order.packsDone += 1;
+  const rx = state.gridSize - 1.2;
+  const ry = state.gridSize + 0.5;
+  sound.playTapauPack();
+  spawnParticles(state, rx, ry, 'sparkle', 5);
+
+  if (order.packsDone < order.packsNeeded) {
+    spawnFloatingText(state, rx, ry, `🥡 Bungkus ${order.packsDone}/${order.packsNeeded}!`, '#FFF3B0', 1.0);
+    return { completed: false };
+  }
+
+  // Dispatched!
+  const feverMult = state.feverTimer > 0 ? state.feverMultiplier : 1.0;
+  const earned = Math.round(order.rewardRm * feverMult);
+  state.rm += earned;
+  state.stats.rm_earned += earned;
+  state.stats.dishes_served += 1;
+  state.tapauStreak += 1;
+  state.popularity = Math.min(50, state.popularity + 0.45);
+  if (state.feverTimer <= 0) {
+    state.feverMeter = Math.min(100, state.feverMeter + 12);
+  }
+  grantXp(state, 14);
+  spawnFloatingText(
+    state,
+    rx,
+    ry,
+    `🛵 TAPAU DONE! +RM ${earned} (🔥${state.tapauStreak}× Streak)`,
+    '#86EFAC',
+    1.22
+  );
+  spawnParticles(state, rx, ry, 'coin', 10);
+  sound.playCash();
+
+  state.tapauOrder = null;
+  state.nextTapauIn = 24 + Math.random() * 14;
+  return { completed: true, rewardRm: earned };
+}
+
+// KAKI LIMA NIGHT BUSKER (Acoustic Malam / Supper Vibes)
+function updateBusker(state: GameState, dt: number) {
+  const day = getDayPhaseInfo(state.timeOfDay);
+
+  if (state.busker) {
+    const b = state.busker;
+    b.animPhase += dt * (b.musicTimer > 0 ? 7.5 : 2.5);
+    if (b.musicTimer > 0) {
+      b.musicTimer = Math.max(0, b.musicTimer - dt);
+      if (Math.random() < dt * 1.4) {
+        spawnFloatingText(state, b.x, b.y - 0.1, pick(['♪', '♫', '🎸']), '#FDE047', 0.95);
+      }
+      if (b.musicTimer === 0) {
+        b.bubbleText = 'Terima kasih boss! 🎸';
+      }
+    } else {
+      b.stayTimer -= dt;
+      if (b.stayTimer <= 0 || !day.isNight) {
+        state.busker = null;
+        state.nextBuskerIn = 50 + Math.random() * 30;
+      }
+    }
+    return;
+  }
+
+  if (day.isNight) {
+    state.nextBuskerIn -= dt;
+    if (state.nextBuskerIn <= 0) {
+      state.busker = {
+        x: 0.45,
+        y: state.gridSize + 0.25,
+        tipped: false,
+        musicTimer: 0,
+        stayTimer: 32,
+        bubbleText: 'Tip RM 10 for live acoustic! 🎸',
+        animPhase: 0,
+      };
+      sound.playGuitarStrum();
+    }
+  }
+}
+
+export function tipBusker(state: GameState): boolean {
+  if (!state.busker) return false;
+  if (state.busker.musicTimer > 0) return false;
+  if (state.rm < 10) return false;
+  state.rm -= 10;
+  state.busker.tipped = true;
+  state.busker.musicTimer = 45;
+  state.busker.stayTimer = 45;
+  state.busker.bubbleText = '🎶 Lagu Malam Mamak! (-50% Wait Drain)';
+  state.popularity = Math.min(50, state.popularity + 1.0);
+  spawnFloatingText(state, state.busker.x, state.busker.y, '🎸 LIVE MUSIC 45s! Chill Crowd!', '#FDE047', 1.18);
+  spawnParticles(state, state.busker.x, state.busker.y, 'sparkle', 10);
+  sound.playGuitarStrum();
+  return true;
+}
+
+// RARE TNB BLACKOUT MINI-EVENT (Malam / Supper 2AM)
+function updateBlackout(state: GameState, dt: number) {
+  const day = getDayPhaseInfo(state.timeOfDay);
+  if (state.blackout) {
+    state.blackout.remaining -= dt;
+    if (state.blackout.remaining <= 0) {
+      state.blackout = null;
+      state.nextBlackoutIn = 140 + Math.random() * 60;
+      sound.playPowerRestore();
+    }
+    return;
+  }
+
+  if (day.isNight) {
+    state.nextBlackoutIn -= dt;
+    if (state.nextBlackoutIn <= 0) {
+      state.blackout = {
+        remaining: 18,
+        duration: 18,
+      };
+      const mid = Math.floor(state.gridSize / 2);
+      spawnFloatingText(state, mid, mid, '⚡ TNB BLACKOUT! Flip Fuse Box!', '#FACC15', 1.25);
+      sound.playStamp(false);
+    }
+  }
+}
+
+export function fixBlackout(state: GameState): boolean {
+  if (!state.blackout) return false;
+  state.blackout = null;
+  state.nextBlackoutIn = 150 + Math.random() * 60;
+  state.rm += 45;
+  state.stats.rm_earned += 45;
+  state.popularity = Math.min(50, state.popularity + 1.5);
+  grantXp(state, 20);
+  const mid = Math.floor(state.gridSize / 2);
+  spawnFloatingText(state, mid, mid, '💡 POWER RESTORED! +RM 45 Hero Bonus!', '#FEF08A', 1.3);
+  spawnParticles(state, mid, mid, 'sparkle', 16);
+  sound.playPowerRestore();
   return true;
 }
 
@@ -1244,13 +1502,13 @@ export function stepSimulation(state: GameState, rawDt: number) {
   const dt = Math.min(0.08, rawDt) * state.gameSpeed;
   state.totalTimePlayed += dt;
 
-  // Advance 4-minute Malaysian Day/Night cycle
   state.timeOfDay = (state.timeOfDay + dt) % DAY_CYCLE_SECONDS;
 
   if (state.feverTimer > 0) {
     state.feverTimer = Math.max(0, state.feverTimer - dt);
     if (state.feverTimer === 0) {
       state.feverMeter = 0;
+      state.feverMultiplier = 2.0;
     }
   }
 
@@ -1274,6 +1532,9 @@ export function stepSimulation(state: GameState, rawDt: number) {
   updateCustomers(state, dt, blocked);
   updateStaff(state, dt, blocked);
   updateOyen(state, dt, blocked);
+  updateTapau(state, dt);
+  updateBusker(state, dt);
+  updateBlackout(state, dt);
   updateInspector(state, dt, blocked);
   updateVehicles(state, dt);
   computeMetrics(state);
@@ -1407,14 +1668,24 @@ export function boostStaffWithDrink(
   return true;
 }
 
-export function activateTehTarikFever(state: GameState): boolean {
+export function activateTehTarikFever(
+  state: GameState,
+  quality: 'perfect' | 'good' | 'normal' = 'normal'
+): boolean {
   if (state.feverMeter < 100 || state.feverTimer > 0) return false;
-  state.feverTimer = 22;
+  state.feverMultiplier = quality === 'perfect' ? 3.0 : quality === 'good' ? 2.5 : 2.0;
+  state.feverTimer = quality === 'perfect' ? 26 : quality === 'good' ? 24 : 22;
   state.feverMeter = 100;
   state.stats.fever_triggered += 1;
   const mid = Math.floor(state.gridSize / 2);
-  spawnFloatingText(state, mid, mid, '🧋 TEH TARIK FEVER! 2× RM!', '#FFE169', 1.45);
-  spawnParticles(state, mid, mid, 'coin', 18);
+  const label =
+    quality === 'perfect'
+      ? '🧋 TARIK TINGGI!! 3× RM FEVER!'
+      : quality === 'good'
+      ? '🧋 TARIK MANTAP! 2.5× RM!'
+      : '🧋 TEH TARIK FEVER! 2× RM!';
+  spawnFloatingText(state, mid, mid, label, '#FFE169', 1.48);
+  spawnParticles(state, mid, mid, 'coin', 20);
   sound.playFever();
   return true;
 }

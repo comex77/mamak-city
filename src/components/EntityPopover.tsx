@@ -16,6 +16,7 @@ interface EntityPopoverProps {
   onManualClean: (uid: string) => void;
   onPetOyen: () => void;
   onFeedOyen: () => void;
+  onTipBusker: () => void;
 }
 
 export function EntityPopover({
@@ -31,6 +32,7 @@ export function EntityPopover({
   onManualClean,
   onPetOyen,
   onFeedOyen,
+  onTipBusker,
 }: EntityPopoverProps) {
   if (!selected) return null;
 
@@ -40,11 +42,15 @@ export function EntityPopover({
     return (
       <div className="entity-popover" id="entity-popover">
         <div className="entity-info">
-          <strong>🐈 Kucing Oyen</strong>
+          <strong>
+            🐈 Kucing Oyen {state.oyenAdopted ? '👑 (Adopted Mascot)' : `(${state.oyenFeedsCount}/3 to Adopt)`}
+          </strong>
           <span>
             {oyen.fed
-              ? 'Happy & full! Purr Aura (+20% Tips) active!'
-              : 'Wandering street celebrity — feed Ikan Bilis for +20% Tips & a free Ingredient!'}
+              ? state.oyenAdopted
+                ? 'Happy on Tilam Oyen! Permanent +10% Tip Luck active!'
+                : 'Happy & full! Purr Aura (+20% Tips) active!'
+              : 'Feed Ikan Bilis for +20% Tips, free Ingredient & adopt permanently at 3 feeds!'}
           </span>
         </div>
         <div className="entity-actions">
@@ -58,6 +64,37 @@ export function EntityPopover({
               onClick={onFeedOyen}
             >
               🐟 Feed Ikan Bilis (RM 5)
+            </button>
+          )}
+          <button className="btn btn-ghost btn-sm" onClick={onDismiss} aria-label="Close">
+            <X size={14} />
+          </button>
+        </div>
+      </div>
+    );
+  }
+
+  if (selected.kind === 'busker') {
+    const busker = state.busker;
+    if (!busker) return null;
+    return (
+      <div className="entity-popover" id="entity-popover">
+        <div className="entity-info">
+          <strong>🎸 Kaki Lima Acoustic Busker</strong>
+          <span>
+            {busker.musicTimer > 0
+              ? `Playing live supper tunes (${Math.ceil(busker.musicTimer)}s) — customer wait drain -50%!`
+              : 'Tip RM 10 for 45s of acoustic ballads that slow customer impatience by 50%!'}
+          </span>
+        </div>
+        <div className="entity-actions">
+          {busker.musicTimer <= 0 && (
+            <button
+              className="btn btn-warm btn-sm"
+              disabled={state.rm < 10}
+              onClick={onTipBusker}
+            >
+              🎸 Tip RM 10
             </button>
           )}
           <button className="btn btn-ghost btn-sm" onClick={onDismiss} aria-label="Close">

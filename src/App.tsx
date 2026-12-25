@@ -10,6 +10,8 @@ import { SettingsModal } from './components/SettingsModal';
 import { ShopDrawer } from './components/ShopDrawer';
 import { StaffModal } from './components/StaffModal';
 import { StartScreen } from './components/StartScreen';
+import { TapauWidget } from './components/TapauWidget';
+import { TehTarikModal } from './components/TehTarikModal';
 import { TopHud } from './components/TopHud';
 import { sound } from './game/audio';
 import {
@@ -30,11 +32,14 @@ import {
   canPlaceFurnitureAt,
   collectCrate,
   feedOyen,
+  fixBlackout,
   grantXp,
+  packTapauOrder,
   petOyen,
   spawnFloatingText,
   spawnParticles,
   stepSimulation,
+  tipBusker,
   triggerManualClean,
   triggerWokHeiBoost,
 } from './game/simulation';
@@ -77,6 +82,7 @@ export function App() {
   showStartRef.current = showStartScreen;
 
   const [activeModal, setActiveModal] = useState<ActiveModal>('none');
+  const [showTehTarikGame, setShowTehTarikGame] = useState<boolean>(false);
   const [offlineSummary, setOfflineSummary] = useState<OfflineSummary | null>(
     initialRef.current.offline
   );
@@ -110,6 +116,16 @@ export function App() {
   });
 
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const activePointersRef = useRef<Map<number, { x: number; y: number }>>(new Map());
+  const pinchRef = useRef<{
+    dist: number;
+    zoom: number;
+    midX: number;
+    midY: number;
+    camX: number;
+    camY: number;
+  } | null>(null);
+  const pinchSuppressClickRef = useRef<boolean>(false);
   const pointerRef = useRef<{
     dragging: boolean;
     moved: boolean;
@@ -215,14 +231,36 @@ export function App() {
 
   const handleCanvasPointerDown = (e: React.PointerEvent<HTMLCanvasElement>) => {
     e.currentTarget.setPointerCapture(e.pointerId);
-    pointerRef.current = {
-      dragging: true,
-      moved: false,
-      startX: e.clientX,
-      startY: e.clientY,
-      camStartX: cameraRef.current.x,
-      camStartY: cameraRef.current.y,
-    };
+    activePointersRef.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
+
+    if (activePointersRef.current.size === 2) {
+      // Begin two-finger pinch-to-zoom!
+      const pts = Array.from(activePointersRef.current.values());
+      const dist = Math.hypot(pts[1].x - pts[0].x, pts[1].y - pts[0].y);
+      pinchRef.current = {
+        dist: Math.max(12, dist),
+        zoom: cameraRef.current.zoom,
+        midX: (pts[0].x + pts[1].x) / 2,
+        midY: (pts[0].y + pts[1].y) / 2,
+        camX: cameraRef.current.x,
+        camY: cameraRef.current.y,
+      };
+      pinchSuppressClickRef.current = true;
+      pointerRef.current.dragging = false;
+      pointerRef.current.moved = true;
+      return;
+    }
+
+    if (activePointersRef.current.size === 1) {
+      pointerRef.current = {
+        dragging: true,
+        moved: false,
+        startX: e.clientX,
+        startY: e.clientY,
+        camStartX: cameraRef.current.x,
+        camStartY: cameraRef.current.y,
+      };
+    }
   };
 
   const handleCanvasPointerMove = (e: React.PointerEvent<HTMLCanvasElement>) => {
@@ -230,7 +268,30 @@ export function App() {
     if (!canvas) return;
     const rect = canvas.getBoundingClientRect();
 
-    if (buildModeRef.current.active) {
+    if (activePointersRef.current.has(e.pointerId)) {
+      activePointersRef.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    }
+
+    // Active two-finger pinch zoom + smooth pan
+    if (activePointersRef.current.size === 2 && pinchRef.current) {
+      const pts = Array.from(activePointersRef.current.values());
+      const curDist = Math.hypot(pts[1].x - pts[0].x, pts[1].y - pts[0].y);
+      const midX = (pts[0].x + pts[1].x) / 2;
+      const midY = (pts[0].y + pts[1].y) / 2;
+      const scale = curDist / pinchRef.current.dist;
+      cameraRef.current.zoom = Math.max(0.55, Math.min(1.65, pinchRef.current.zoom * scale));
+      cameraRef.current.x = Math.max(
+        -420,
+        Math.min(420, pinchRef.current.camX + (midX - pinchRef.current.midX))
+      );
+      cameraRef.current.y = Math.max(
+        -320,
+        Math.min(320, pinchRef.current.camY + (midY - pinchRef.current.midY))
+      );
+      return;
+    }
+
+    if (buildModeRef.current.active && activePointersRef.current.size <= 1) {
       const tile = screenToTile(
         e.clientX - rect.left,
         e.clientY - rect.top,
@@ -255,7 +316,32 @@ export function App() {
     }
   };
 
+  const handleCanvasPointerCancel = (e: React.PointerEvent<HTMLCanvasElement>) => {
+    activePointersRef.current.delete(e.pointerId);
+    if (activePointersRef.current.size < 2) {
+      pinchRef.current = null;
+    }
+    if (activePointersRef.current.size === 0) {
+      pointerRef.current.dragging = false;
+      pinchSuppressClickRef.current = false;
+    }
+  };
+
   const handleCanvasPointerUp = (e: React.PointerEvent<HTMLCanvasElement>) => {
+    activePointersRef.current.delete(e.pointerId);
+
+    if (activePointersRef.current.size < 2) {
+      pinchRef.current = null;
+    }
+
+    if (pinchSuppressClickRef.current) {
+      if (activePointersRef.current.size === 0) {
+        pinchSuppressClickRef.current = false;
+      }
+      pointerRef.current.dragging = false;
+      return;
+    }
+
     const wasMoved = pointerRef.current.moved;
     pointerRef.current.dragging = false;
     if (wasMoved) return;
@@ -342,8 +428,27 @@ export function App() {
       return;
     }
 
+    if (hit.kind === 'fusebox') {
+      if (fixBlackout(state)) {
+        showToast('💡 Power Restored! +RM 45 Hero Bonus!');
+        saveGameState(state);
+        forceUi();
+      }
+      return;
+    }
+
     if (hit.kind === 'crate') {
       collectCrate(state, hit.id);
+      forceUi();
+      return;
+    }
+
+    if (hit.kind === 'tapau') {
+      const res = packTapauOrder(state);
+      if (res.completed) {
+        saveGameState(state);
+        showToast(`🛵 Tapau Dispatched! +RM ${res.rewardRm}!`);
+      }
       forceUi();
       return;
     }
@@ -352,6 +457,12 @@ export function App() {
       petOyen(state);
       setSelected({ kind: 'oyen' });
       forceUi();
+      return;
+    }
+
+    if (hit.kind === 'busker') {
+      sound.playClick();
+      setSelected({ kind: 'busker' });
       return;
     }
 
@@ -700,6 +811,7 @@ export function App() {
         onPointerDown={handleCanvasPointerDown}
         onPointerMove={handleCanvasPointerMove}
         onPointerUp={handleCanvasPointerUp}
+        onPointerCancel={handleCanvasPointerCancel}
         onWheel={handleWheel}
       />
 
@@ -715,11 +827,18 @@ export function App() {
           <TopHud
             state={state}
             onActivateFever={() => {
-              if (activateTehTarikFever(state)) {
-                showToast('🧋 TEH TARIK FEVER! 2× RM & Turbo Speed for 22s!');
-                forceUi();
+              if (state.feverMeter >= 100 && state.feverTimer <= 0) {
+                sound.playOrderPop();
+                setShowTehTarikGame(true);
               } else {
                 showToast('Serve customers & tap Wok Hei to charge Fever to 100%!');
+              }
+            }}
+            onFixBlackout={() => {
+              if (fixBlackout(state)) {
+                showToast('💡 Power Restored! +RM 45 Hero Bonus!');
+                saveGameState(state);
+                forceUi();
               }
             }}
             onToggleMute={() => {
@@ -739,11 +858,27 @@ export function App() {
             }}
           />
 
+          {/* Floating Tapau Delivery Rider Ticket */}
+          {state.tapauOrder && !buildMode.active && activeModal === 'none' && (
+            <TapauWidget
+              order={state.tapauOrder}
+              streak={state.tapauStreak}
+              onPack={() => {
+                const res = packTapauOrder(state);
+                if (res.completed) {
+                  saveGameState(state);
+                  showToast(`🛵 Tapau Dispatched! +RM ${res.rewardRm}!`);
+                }
+                forceUi();
+              }}
+            />
+          )}
+
           {/* Helpful interactive tip pill */}
           {!buildMode.active && (
             <div className="quick-tip-pill">
-              🔥 <strong>Tap stoves</strong> while cooking for Wok Hei! · ✨ <strong>Tap dirty tables</strong> to clean · 📦{' '}
-              <strong>Tap crates</strong> for ingredients!
+              🔥 <strong>Tap stoves</strong> for Wok Hei · 🛵 <strong>Pack Tapau</strong> riders · 🤏{' '}
+              <strong>Pinch</strong> with 2 fingers to zoom!
             </div>
           )}
 
@@ -786,10 +921,24 @@ export function App() {
               onFeedOyen={() => {
                 if (feedOyen(state)) {
                   saveGameState(state);
-                  showToast('🐈 Kucing Oyen loved the Ikan Bilis! +20% Tips for 30s!');
+                  showToast(
+                    state.oyenAdopted
+                      ? '👑 Oyen is your permanent mascot on Tilam Oyen! +20% Tips!'
+                      : `🐈 Oyen loved Ikan Bilis! (${state.oyenFeedsCount}/3 to Adopt!)`
+                  );
                   forceUi();
                 } else {
                   showToast('Need RM 5 for Ikan Bilis!');
+                }
+              }}
+              onTipBusker={() => {
+                if (tipBusker(state)) {
+                  saveGameState(state);
+                  showToast('🎸 Acoustic night tunes! Customer wait drain -50% for 45s!');
+                  setSelected(null);
+                  forceUi();
+                } else {
+                  showToast('Need RM 10 to tip the busker!');
                 }
               }}
             />
@@ -844,6 +993,15 @@ export function App() {
               onSelectDish={handleSelectDish}
               onUnlockDish={handleUnlockDish}
               onUpgradeDish={handleUpgradeDish}
+              onSetCombo={(foodId, drinkId) => {
+                state.signatureCombo = { foodId, drinkId };
+                sound.playClick();
+                saveGameState(state);
+                showToast(
+                  `🍱 Set Jimat updated: ${DISH_MAP[foodId]?.name} + ${DISH_MAP[drinkId]?.name}!`
+                );
+                forceUi();
+              }}
             />
           )}
 
@@ -904,6 +1062,18 @@ export function App() {
                 setSelected(null);
                 setShowStartScreen(true);
                 showToast('Shop reset — pick how you want to start!');
+                forceUi();
+              }}
+            />
+          )}
+
+          {showTehTarikGame && (
+            <TehTarikModal
+              onComplete={(quality) => {
+                setShowTehTarikGame(false);
+                activateTehTarikFever(state, quality);
+                const mult = quality === 'perfect' ? '3×' : quality === 'good' ? '2.5×' : '2×';
+                showToast(`🧋 TEH TARIK FEVER! ${mult} RM & Turbo Crew!`);
                 forceUi();
               }}
             />
