@@ -439,11 +439,16 @@ export function App() {
       if (buildModeRef.current.movingUid) {
         const existing = targetList.find((f) => f.uid === buildModeRef.current.movingUid);
         if (existing) {
+          releaseEntitiesFromFurniture(state, existing.uid);
           existing.tx = tile.tx;
           existing.ty = tile.ty;
           existing.rot = buildModeRef.current.rotation;
           existing.occupiedBy = null;
           existing.reservedBy = null;
+          existing.cookingOrderId = null;
+          existing.cookProgress = 0;
+          existing.readyDishId = null;
+          existing.readyForCustomerId = null;
           spawnParticles(state, tile.tx, tile.ty, 'sparkle', 6);
           sound.playPlace();
           showToast(`Moved ${def.name}!`);
@@ -827,6 +832,42 @@ export function App() {
       : s.furniture;
   };
 
+  const releaseEntitiesFromFurniture = (s: GameState, uid: string) => {
+    for (const st of s.staff) {
+      if (st.targetUid === uid) {
+        st.state = 'idle';
+        st.path = [];
+        st.targetUid = null;
+        st.carryingDishId = null;
+        st.carryingForCustomerId = null;
+      }
+    }
+    const ent = getEntranceTile(s.gridSize);
+    for (const c of s.customers) {
+      if (c.seatUid === uid || c.tableUid === uid || c.toiletUid === uid) {
+        if (c.seatUid) {
+          const seat = s.furniture.find((f) => f.uid === c.seatUid);
+          if (seat) {
+            if (seat.occupiedBy === c.uid) seat.occupiedBy = null;
+            if (seat.reservedBy === c.uid) seat.reservedBy = null;
+          }
+        }
+        if (c.toiletUid) {
+          const t = s.furniture.find((f) => f.uid === c.toiletUid);
+          if (t) {
+            if (t.occupiedBy === c.uid) t.occupiedBy = null;
+            if (t.reservedBy === c.uid) t.reservedBy = null;
+          }
+        }
+        c.seatUid = null;
+        c.tableUid = null;
+        c.toiletUid = null;
+        c.state = 'leaving';
+        c.path = [{ tx: ent.tx, ty: ent.ty }];
+      }
+    }
+  };
+
   const handleStartMoveFurniture = (uid: string) => {
     const f = getActiveFurnitureList().find((item) => item.uid === uid);
     if (!f) return;
@@ -880,6 +921,7 @@ export function App() {
       showToast('Keep at least 1 cooking stove in your kitchen!');
       return;
     }
+    releaseEntitiesFromFurniture(state, item.uid);
     list.splice(idx, 1);
     if (!state.inventory) state.inventory = {};
     state.inventory[item.defId] = (state.inventory[item.defId] ?? 0) + 1;
@@ -950,6 +992,7 @@ export function App() {
       return;
     }
     const refund = Math.round((def?.cost ?? 20) * 0.6);
+    releaseEntitiesFromFurniture(state, item.uid);
     list.splice(idx, 1);
     state.rm += refund;
     setSelected(null);
@@ -1509,16 +1552,24 @@ export function App() {
               }}
               onOpenStartScreen={() => {
                 saveGameState(state);
+                sound.setRainSoundEnabled(false);
+                sound.setAmbienceEnabled(false);
+                sound.setMusicEnabled(false);
                 setHasSave(true);
                 setActiveModal('none');
                 setSelected(null);
+                setCleanView(false);
                 setShowStartScreen(true);
               }}
               onResetGame={() => {
+                sound.setRainSoundEnabled(false);
+                sound.setAmbienceEnabled(false);
+                sound.setMusicEnabled(false);
                 stateRef.current = resetSavedGame();
                 setHasSave(false);
                 setActiveModal('none');
                 setSelected(null);
+                setCleanView(false);
                 setShowStartScreen(true);
                 showToast('Shop reset — pick how you want to start!');
                 forceUi();

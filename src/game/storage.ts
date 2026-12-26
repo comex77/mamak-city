@@ -395,6 +395,13 @@ export function loadGameState(): { state: GameState; offline: OfflineSummary | n
       stats: { ...base.stats, ...(parsed.stats ?? {}) },
       staff: (parsed.staff ?? base.staff).map((s) => ({
         ...s,
+        state: 'idle' as const,
+        path: [],
+        targetUid: null,
+        carryingDishId: null,
+        carryingForCustomerId: null,
+        bubbleText: null,
+        bubbleTimer: 0,
         level: s.level ?? 1,
         xp: s.xp ?? 0,
         outfit: s.outfit ?? 'classic',
@@ -418,7 +425,11 @@ export function loadGameState(): { state: GameState; offline: OfflineSummary | n
       rivalBattle: null,
       pasarMalam: null,
       catering: null,
+      weather: 'clear',
+      weatherTimer: 55,
       lightningFlash: 0,
+      nextPasarMalamIn: 45,
+      nextCateringIn: 60,
       nextOyenIn: parsed.oyenAdopted ? 2 : 24,
       nextInspectionIn: 68,
       nextVehicleIn: 2.0,
@@ -491,6 +502,7 @@ export function resetSavedGame(options?: {
 }): GameState {
   try {
     localStorage.removeItem(SAVE_KEY);
+    localStorage.removeItem(CLOUD_CODE_KEY);
   } catch {
     // ignore
   }
