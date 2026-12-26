@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#1f5c4d"/>
+      <stop offset="100%" stop-color="#133d32"/>
+    </linearGradient>
+  </defs>
+  <rect width="512" height="512" rx="112" fill="url(#bg)"/>
+  <rect x="28" y="28" width="456" height="456" rx="88" fill="none" stroke="#facc15" stroke-width="18"/>
+  <rect x="52" y="340" width="408" height="86" rx="22" fill="#b91c1c"/>
+  <text x="256" y="240" text-anchor="middle" font-size="168">🧋</text>
+  <text x="256" y="316" text-anchor="middle" font-family="Arial Black, sans-serif" font-weight="900" font-size="56" fill="#fef08a">MAMAK CITY</text>
+  <text x="256" y="396" text-anchor="middle" font-family="Arial, sans-serif" font-weight="800" font-size="34" fill="#ffffff">BUKA 24 JAM</text>
+</svg>

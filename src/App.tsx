@@ -1,13 +1,16 @@
 import { Compass, Minus, Plus } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { BottomDock } from './components/BottomDock';
+import { CodexModal } from './components/CodexModal';
 import { EntityPopover } from './components/EntityPopover';
 import { KuahBanjirModal } from './components/KuahBanjirModal';
+import { LeaderboardModal } from './components/LeaderboardModal';
 import { MenuModal } from './components/MenuModal';
 import { OfflineModal } from './components/OfflineModal';
 import { PasarModal } from './components/PasarModal';
 import { PhotoReviewsModal } from './components/PhotoReviewsModal';
 import { QuestsModal } from './components/QuestsModal';
+import { RodaMamakModal } from './components/RodaMamakModal';
 import { RotiTerbangModal } from './components/RotiTerbangModal';
 import { SettingsModal } from './components/SettingsModal';
 import { ShopDrawer } from './components/ShopDrawer';
@@ -35,6 +38,7 @@ import {
   activateTehTarikFever,
   boostStaffWithDrink,
   canPlaceFurnitureAt,
+  claimRodaPrize,
   collectCrate,
   completeKuahOrder,
   completeRotiShow,
@@ -48,6 +52,7 @@ import {
   settleBossKira,
   spawnFloatingText,
   spawnParticles,
+  startRivalBattle,
   stepSimulation,
   swatFly,
   tipBusker,
@@ -73,6 +78,7 @@ import type {
   FloorThemeId,
   GameState,
   IngredientId,
+  LanguageId,
   OfflineSummary,
   SelectedEntity,
   StaffOutfitId,
@@ -395,20 +401,31 @@ export function App() {
       const def = FURNITURE_MAP[defId];
       if (!def) return;
 
-      const check = canPlaceFurnitureAt(
-        state,
-        defId,
-        tile.tx,
-        tile.ty,
-        buildModeRef.current.movingUid
-      );
+      const isFloor2 = state.activeFloor === 2 && state.floor2Unlocked;
+      const targetList = isFloor2
+        ? (state.furnitureFloor2 ?? (state.furnitureFloor2 = []))
+        : state.furniture;
+
+      const check = isFloor2
+        ? tile.tx < 0 || tile.ty < 0 || tile.tx >= state.gridSize || tile.ty >= state.gridSize
+          ? { ok: false, reason: 'Outside 2F rooftop deck' }
+          : targetList.some((f) => f.tx === tile.tx && f.ty === tile.ty && f.uid !== buildModeRef.current.movingUid)
+            ? { ok: false, reason: 'Tile already occupied' }
+            : { ok: true }
+        : canPlaceFurnitureAt(
+            state,
+            defId,
+            tile.tx,
+            tile.ty,
+            buildModeRef.current.movingUid
+          );
       if (!check.ok) {
         showToast(`Cannot place here: ${check.reason}`);
         return;
       }
 
       if (buildModeRef.current.movingUid) {
-        const existing = state.furniture.find((f) => f.uid === buildModeRef.current.movingUid);
+        const existing = targetList.find((f) => f.uid === buildModeRef.current.movingUid);
         if (existing) {
           existing.tx = tile.tx;
           existing.ty = tile.ty;
@@ -442,7 +459,7 @@ export function App() {
       }
 
       state.stats.furniture_placed += 1;
-      state.furniture.push({
+      targetList.push({
         uid: makeUid('furn'),
         defId,
         tx: tile.tx,
@@ -1025,6 +1042,21 @@ export function App() {
               setShowKuahGame(true);
             }}
             onOpenPhoto={capturePolaroid}
+            onOpenRoda={() => {
+              sound.playClick();
+              setActiveModal('roda');
+            }}
+            onToggleFloor={() => {
+              state.activeFloor = state.activeFloor === 2 ? 1 : 2;
+              sound.playClick();
+              setSelected(null);
+              showToast(
+                state.activeFloor === 2
+                  ? '🏢 Tingkat 2 Aircond VIP Rooftop Deck!'
+                  : '🏪 Back to 1F Street Level & Kaki Lima!'
+              );
+              forceUi();
+            }}
             onToggleAmbience={() => {
               state.ambienceOn = !state.ambienceOn;
               if (state.ambienceOn && state.muted) {
@@ -1193,6 +1225,16 @@ export function App() {
               onExpandShop={handleExpandShop}
               onUnlockKakiLima={handleUnlockKakiLima}
               onUnlockCanopy={handleUnlockCanopy}
+              onUnlockFloor2={() => {
+                if (state.floor2Unlocked || state.level < 4 || state.rm < 650) return;
+                state.rm -= 650;
+                state.floor2Unlocked = true;
+                state.activeFloor = 2;
+                sound.playLevelUp();
+                saveGameState(state);
+                showToast('🏢 Tingkat 2 VIP Rooftop Deck unlocked! Place VIP tables for passive RM!');
+                forceUi();
+              }}
             />
           ) : (
             <BottomDock
@@ -1261,6 +1303,35 @@ export function App() {
             />
           )}
 
+          {activeModal === 'roda' && (
+            <RodaMamakModal
+              state={state}
+              onClaimPrize={(prizeId) => {
+                const msg = claimRodaPrize(state, prizeId);
+                saveGameState(state);
+                showToast(msg);
+                forceUi();
+              }}
+              onClose={() => setActiveModal('none')}
+            />
+          )}
+
+          {activeModal === 'codex' && (
+            <CodexModal state={state} onClose={() => setActiveModal('none')} />
+          )}
+
+          {activeModal === 'leaderboard' && (
+            <LeaderboardModal
+              state={state}
+              onChallengeRival={() => {
+                startRivalBattle(state);
+                showToast('⚔️ PERANG MAMAK STARTED! Out-serve the rival cafe!');
+                forceUi();
+              }}
+              onClose={() => setActiveModal('none')}
+            />
+          )}
+
           {activeModal === 'photo' && (
             <PhotoReviewsModal
               state={state}
@@ -1289,6 +1360,19 @@ export function App() {
                 forceUi();
               }}
               onSelectBranch={handleSelectBranch}
+              onSelectLanguage={(lang: LanguageId) => {
+                state.language = lang;
+                sound.playClick();
+                saveGameState(state);
+                showToast(
+                  lang === 'ms'
+                    ? '🇲🇾 Bahasa Melayu aktif!'
+                    : lang === 'manglish'
+                      ? '🔥 Manglish Mode ONZ lah boss!'
+                      : '🇬🇧 English language active!'
+                );
+                forceUi();
+              }}
               onManualSave={() => {
                 saveGameState(state);
                 setHasSave(true);

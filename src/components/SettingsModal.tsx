@@ -1,7 +1,7 @@
 import { Home, RotateCcw, Save, X } from 'lucide-react';
 import { useState } from 'react';
 import { BRANCHES, FESTIVALS } from '../game/data';
-import type { BranchId, FestivalId, GameState } from '../game/types';
+import type { BranchId, FestivalId, GameState, LanguageId } from '../game/types';
 
 interface SettingsModalProps {
   state: GameState;
@@ -9,6 +9,7 @@ interface SettingsModalProps {
   onRenameShop: (name: string) => void;
   onSelectFestival: (festivalId: FestivalId) => void;
   onSelectBranch: (branchId: BranchId) => void;
+  onSelectLanguage: (lang: LanguageId) => void;
   onManualSave: () => void;
   onOpenStartScreen: () => void;
   onResetGame: () => void;
@@ -20,6 +21,7 @@ export function SettingsModal({
   onRenameShop,
   onSelectFestival,
   onSelectBranch,
+  onSelectLanguage,
   onManualSave,
   onOpenStartScreen,
   onResetGame,
@@ -37,6 +39,29 @@ export function SettingsModal({
           </button>
         </div>
         <div className="modal-body">
+          <div className="item-card">
+            <div className="item-name">🗣️ Language / Bahasa</div>
+            <div style={{ display: 'flex', gap: 6 }}>
+              {(
+                [
+                  { id: 'en', label: '🇬🇧 English' },
+                  { id: 'ms', label: '🇲🇾 Bahasa Melayu' },
+                  { id: 'manglish', label: '🔥 Manglish Lah!' },
+                ] as Array<{ id: LanguageId; label: string }>
+              ).map((l) => (
+                <button
+                  key={l.id}
+                  id={`btn-lang-${l.id}`}
+                  className={`btn btn-sm ${(state.language ?? 'en') === l.id ? 'btn-warm' : 'btn-ghost'}`}
+                  style={{ flex: 1 }}
+                  onClick={() => onSelectLanguage(l.id)}
+                >
+                  {l.label}
+                </button>
+              ))}
+            </div>
+          </div>
+
           <div className="item-card">
             <div className="item-name">🗺️ Regional Malaysian Branches</div>
             <div style={{ fontSize: 12, color: '#6c5343' }}>

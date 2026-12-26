@@ -12,6 +12,7 @@ import {
   VolumeX,
 } from 'lucide-react';
 import { BRANCH_MAP, FESTIVAL_MAP } from '../game/data';
+import { tr } from '../game/i18n';
 import { getDayPhaseInfo } from '../game/simulation';
 import type { GameState } from '../game/types';
 
@@ -27,6 +28,8 @@ interface TopHudProps {
   onOpenRotiShow: () => void;
   onOpenKuahOrder: () => void;
   onOpenPhoto: () => void;
+  onOpenRoda: () => void;
+  onToggleFloor: () => void;
   onToggleAmbience: () => void;
   onToggleMusic: () => void;
   onToggleMute: () => void;
@@ -46,6 +49,8 @@ export function TopHud({
   onOpenRotiShow,
   onOpenKuahOrder,
   onOpenPhoto,
+  onOpenRoda,
+  onToggleFloor,
   onToggleAmbience,
   onToggleMusic,
   onToggleMute,
@@ -64,6 +69,9 @@ export function TopHud({
       : null;
   const branch =
     state.activeBranch && state.activeBranch !== 'kl' ? BRANCH_MAP[state.activeBranch] : null;
+  const today = new Date().toISOString().slice(0, 10);
+  const spinAvailable = state.lastSpinDate !== today;
+  const lang = state.language;
 
   return (
     <div className="top-hud-stack">
@@ -193,7 +201,7 @@ export function TopHud({
                 {state.feverMultiplier}× {Math.ceil(state.feverTimer)}s
               </span>
             ) : feverReady ? (
-              <span>PULL FEVER! 🔥</span>
+              <span>{tr(lang, 'fever_ready')}</span>
             ) : (
               <>
                 <span className="hide-sm">Fever</span>
@@ -203,6 +211,27 @@ export function TopHud({
               </>
             )}
           </button>
+
+          <button
+            id="btn-roda-spin"
+            className={`icon-btn ${spinAvailable ? 'active-toggle' : ''}`}
+            onClick={onOpenRoda}
+            title="Daily Roda Mamak Lucky Spin & 7-Day Streak!"
+          >
+            <span>🎡</span>
+            <span className="hide-sm">{tr(lang, 'spin_btn')}</span>
+          </button>
+
+          {state.floor2Unlocked && (
+            <button
+              id="btn-floor-switch"
+              className={`icon-btn ${state.activeFloor === 2 ? 'active-toggle' : ''}`}
+              onClick={onToggleFloor}
+              title="Switch between 1F Ground Floor & 2F Aircond Rooftop VIP Deck"
+            >
+              <span>🏢 {state.activeFloor === 2 ? '2F' : '1F'}</span>
+            </button>
+          )}
 
           <button
             id="btn-pause-shop"
@@ -215,7 +244,7 @@ export function TopHud({
             }
           >
             {isPaused ? <Play size={14} fill="currentColor" /> : <Pause size={14} />}
-            <span>{isPaused ? 'TUTUP' : 'BUKA'}</span>
+            <span>{isPaused ? tr(lang, 'shop_closed') : tr(lang, 'shop_open')}</span>
           </button>
 
           <button
@@ -381,6 +410,22 @@ export function TopHud({
           <button id="btn-start-kuah-order" className="btn btn-warm btn-sm" onClick={onOpenKuahOrder}>
             🍛 Scoop Kuah!
           </button>
+        </div>
+      ) : state.rivalBattle ? (
+        <div
+          className="event-banner"
+          id="rival-battle-banner"
+          style={{ borderColor: '#facc15', background: 'rgba(88, 28, 135, 0.96)' }}
+        >
+          <span className="event-banner-emoji">⚔️</span>
+          <div className="event-banner-text">
+            <strong>
+              PERANG MAMAK vs {state.rivalBattle.rivalName}! (YOU {state.rivalBattle.playerServed} vs{' '}
+              {state.rivalBattle.rivalServed} / {state.rivalBattle.target})
+            </strong>
+            <span>Out-serve them first to win +RM 450, +2.5★ Pop &amp; Piala Perang Mamak!</span>
+          </div>
+          <span className="event-timer">{Math.ceil(state.rivalBattle.remaining)}s</span>
         </div>
       ) : state.convoy ? (
         <div

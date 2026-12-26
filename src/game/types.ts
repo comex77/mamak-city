@@ -315,7 +315,7 @@ export interface InspectorState {
 
 export interface StreetVehicle {
   id: string;
-  kind: 'kapcai' | 'myvi';
+  kind: 'kapcai' | 'myvi' | 'teksi' | 'lori_milo';
   lane: 0 | 1;
   pos: number; // along tx axis (-3 .. gridSize + 3)
   speed: number;
@@ -415,6 +415,23 @@ export interface KuahOrderPrompt {
   duration: number;
 }
 
+export type LanguageId = 'en' | 'ms' | 'manglish';
+
+export interface RivalBattleState {
+  rivalName: string;
+  playerServed: number;
+  rivalServed: number;
+  target: number;
+  remaining: number;
+  duration: number;
+  rivalTickTimer: number;
+}
+
+export interface RegularProgress {
+  visits: number;
+  level: number; // 1..5 hearts
+}
+
 export interface GameState {
   shopName: string;
   rm: number;
@@ -477,6 +494,18 @@ export interface GameState {
   kuahOrder: KuahOrderPrompt | null;
   nextKuahOrderIn: number;
   reviews: CustomerReview[];
+  // v6 Neighbourhood, Roda Spin, Rival Battle, Codex, Regulars, 2nd Floor & i18n
+  language: LanguageId;
+  dailyStreak: number;
+  lastSpinDate: string | null; // YYYY-MM-DD
+  rivalBattle: RivalBattleState | null;
+  nextRivalIn: number;
+  rivalWins: number;
+  regulars: Record<string, RegularProgress>;
+  floor2Unlocked: boolean;
+  activeFloor: 1 | 2;
+  furnitureFloor2: PlacedFurniture[];
+  floor2PassiveTimer: number;
   activeMenu: Record<DishCategory, string>;
   unlockedDishes: string[];
   dishLevels: Record<string, number>; // dishId -> 1..10
@@ -498,7 +527,17 @@ export interface GameState {
   totalTimePlayed: number;
 }
 
-export type ActiveModal = 'none' | 'menu' | 'staff' | 'pasar' | 'quests' | 'settings' | 'photo';
+export type ActiveModal =
+  | 'none'
+  | 'menu'
+  | 'staff'
+  | 'pasar'
+  | 'quests'
+  | 'settings'
+  | 'photo'
+  | 'roda'
+  | 'codex'
+  | 'leaderboard';
 
 export type SelectedEntity =
   | { kind: 'furniture'; uid: string }

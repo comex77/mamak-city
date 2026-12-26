@@ -850,6 +850,30 @@ export const FURNITURE: FurnitureDef[] = [
     description: 'Glowing colorful Pasar Malam drink jars (Bandung, Katira, Mangga, Jagung)!',
     badge: '+8.0★ Pop',
   },
+  {
+    id: 'teh_tarik_statue',
+    name: 'Patung Teh Tarik Emas',
+    malaySub: 'Golden Teh Tarik Statue',
+    category: 'decor',
+    cost: 680,
+    unlockLevel: 7,
+    popularity: 9.5,
+    walkable: false,
+    description: 'Legendary golden Teh Tarik fountain statue — win free from Roda Mamak!',
+    badge: '+9.5★ Pop',
+  },
+  {
+    id: 'golden_trophy',
+    name: 'Piala Perang Mamak',
+    malaySub: 'Rival Showdown Champion',
+    category: 'decor',
+    cost: 850,
+    unlockLevel: 8,
+    popularity: 10.0,
+    walkable: false,
+    description: 'Champion trophy won by defeating Kopi Hipster RM 28 in Perang Mamak!',
+    badge: '+10★ Pop',
+  },
 ];
 
 export const FURNITURE_MAP: Record<string, FurnitureDef> = Object.fromEntries(
@@ -1506,4 +1530,57 @@ export const FUNNY_REVIEWS = [
   'Myvi saya kena panggil mic sebab double park 😂 tapi makanan sedap, maaf boss!',
   'Karipap Mak Cik panas-panas + Nasi Lemak sambal padu, 10/10!',
   'Geng konvoi motor semua puas hati, servis laju macam turbo!',
+];
+
+export const REGULAR_CUSTOMERS = [
+  {
+    id: 'uncle_tan',
+    name: 'Uncle Tan',
+    emoji: '👴',
+    favDish: 'teh_tarik',
+    title: 'Morning Newspaper Legend',
+    story: 'Reads Sin Chew every Pagi with Kopi/Teh Tarik Kurang Manis. At Lv.5 Hearts, tips 2×!',
+  },
+  {
+    id: 'kak_ros',
+    name: 'Kak Ros',
+    emoji: '👩🏽',
+    favDish: 'nasi_lemak',
+    title: 'Office Lunch Queen',
+    story: 'Brings her whole KL office squad for Nasi Lemak & Sambal extra. At Lv.5 Hearts, tips 2×!',
+  },
+  {
+    id: 'bro_amir',
+    name: 'Bro Amir',
+    emoji: '🧑🏽‍💻',
+    favDish: 'roti_canai',
+    title: '2AM Coding & Bola Regular',
+    story: 'Debugs code on your free WiFi while cheering Harimau Malaya. At Lv.5 Hearts, tips 2×!',
+  },
+  {
+    id: 'sam_tourist',
+    name: 'Mat Salleh Sam',
+    emoji: '🧔🏼',
+    favDish: 'cendol',
+    title: 'Viral Food Vlogger',
+    story: 'Obsessed with Durian Cendol & Roti Canai Terbang! At Lv.5 Hearts, tips 2×!',
+  },
+];
+
+export const LEADERBOARD_RIVALS = [
+  { name: 'Restoran Pelita KL', branch: '🏙️ KL', level: 15, pop: 49.5, rm: 28500 },
+  { name: 'Nasi Kandar Line Clear', branch: '🏝️ Penang', level: 13, pop: 46.8, rm: 21400 },
+  { name: 'Mamak Kayu SS2', branch: '🏙️ KL', level: 11, pop: 42.0, rm: 15800 },
+  { name: 'Kacang Pool Larkin HQ', branch: '🌊 Johor', level: 9, pop: 36.5, rm: 9800 },
+  { name: 'Kopitiam Kuching Gold', branch: '🦅 Sarawak', level: 7, pop: 29.0, rm: 5400 },
+  { name: 'Warung Abang Jali', branch: '🏙️ KL', level: 4, pop: 18.5, rm: 1800 },
+];
+
+export const RODA_PRIZES = [
+  { id: 'rm_250', label: 'RM 250', emoji: '💰', color: '#16a34a' },
+  { id: 'spices_6', label: '6× Spices', emoji: '🌶️', color: '#ea580c' },
+  { id: 'rm_600', label: 'RM 600!', emoji: '💎', color: '#d97706' },
+  { id: 'turbo_all', label: 'Turbo Crew', emoji: '⚡', color: '#2563eb' },
+  { id: 'fever_full', label: '100% Fever', emoji: '🧋', color: '#9333ea' },
+  { id: 'statue', label: 'Gold Statue!', emoji: '🏆', color: '#b91c1c' },
 ];

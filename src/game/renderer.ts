@@ -391,6 +391,195 @@ function drawBackWalls(
   }
 }
 
+function drawMalaysianNeighbours(
+  ctx: CanvasRenderingContext2D,
+  gridSize: number,
+  isNight: boolean,
+  nowSec: number
+) {
+  ctx.save();
+
+  // 1. LEFT NEIGHBOUR SHOPLOT: "KEDAI RUNCIT" (Classic Malaysian Corner Grocer)
+  const lBackTop = tileToIso(-2.1, 0);
+  const lFront = tileToIso(-2.1, gridSize);
+  const lJoinTop = tileToIso(0, 0);
+  const lJoinFront = tileToIso(0, gridSize);
+  const roofH = 92;
+
+  // Grocer sidewalk apron
+  ctx.beginPath();
+  ctx.moveTo(tileToIso(-2.1, gridSize).sx, tileToIso(-2.1, gridSize).sy);
+  ctx.lineTo(tileToIso(0, gridSize).sx, tileToIso(0, gridSize).sy);
+  ctx.lineTo(tileToIso(0, gridSize + 1).sx, tileToIso(0, gridSize + 1).sy);
+  ctx.lineTo(tileToIso(-2.1, gridSize + 1).sx, tileToIso(-2.1, gridSize + 1).sy);
+  ctx.closePath();
+  ctx.fillStyle = isNight ? '#9C8F7E' : '#D5C7B2';
+  ctx.fill();
+
+  // Grocer roof slab
+  ctx.beginPath();
+  ctx.moveTo(lBackTop.sx, lBackTop.sy - roofH);
+  ctx.lineTo(lJoinTop.sx, lJoinTop.sy - roofH);
+  ctx.lineTo(lJoinFront.sx, lJoinFront.sy - roofH);
+  ctx.lineTo(lFront.sx, lFront.sy - roofH);
+  ctx.closePath();
+  ctx.fillStyle = isNight ? '#5C2B20' : '#B84A32';
+  ctx.fill();
+  ctx.strokeStyle = '#4A251B';
+  ctx.lineWidth = 1.5;
+  ctx.stroke();
+
+  // Grocer front facade facing road
+  ctx.beginPath();
+  ctx.moveTo(lFront.sx, lFront.sy);
+  ctx.lineTo(lJoinFront.sx, lJoinFront.sy);
+  ctx.lineTo(lJoinFront.sx, lJoinFront.sy - roofH);
+  ctx.lineTo(lFront.sx, lFront.sy - roofH);
+  ctx.closePath();
+  ctx.fillStyle = isNight ? '#B8A88A' : '#F4E4C1';
+  ctx.fill();
+  ctx.stroke();
+
+  // Grocer signboard ("KEDAI RUNCIT")
+  const signCx = (lFront.sx + lJoinFront.sx) / 2;
+  const signCy = (lFront.sy + lJoinFront.sy) / 2 - roofH + 22;
+  ctx.save();
+  ctx.translate(signCx, signCy);
+  ctx.rotate(0.46);
+  ctx.fillStyle = '#1D4ED8';
+  drawRoundedRect(ctx, -40, -11, 80, 22, 4);
+  ctx.fill();
+  ctx.strokeStyle = '#FACC15';
+  ctx.lineWidth = 1.8;
+  ctx.stroke();
+  ctx.fillStyle = '#FEF08A';
+  ctx.font = '700 9px "Fredoka", sans-serif';
+  ctx.textAlign = 'center';
+  ctx.fillText('KEDAI RUNCIT', 0, 3);
+  ctx.restore();
+
+  // Warm glowing grocer window
+  const winX = (lFront.sx + lJoinFront.sx) / 2;
+  const winY = (lFront.sy + lJoinFront.sy) / 2 - 34;
+  ctx.save();
+  ctx.translate(winX, winY);
+  ctx.rotate(0.46);
+  ctx.fillStyle = isNight ? '#FDE68A' : '#93C5FD';
+  ctx.fillRect(-26, -16, 52, 26);
+  ctx.strokeStyle = '#475569';
+  ctx.lineWidth = 1.5;
+  ctx.strokeRect(-26, -16, 52, 26);
+  ctx.restore();
+
+  // Iconic Malaysian Tong Gas (PETRONAS cyan/yellow gas cylinders!) outside Kedai Runcit
+  const gasP = tileToIso(-0.85, gridSize + 0.35);
+  for (let i = 0; i < 3; i++) {
+    const gx = gasP.sx + (i - 1) * 9;
+    const gy = gasP.sy + TILE_H / 2;
+    ctx.fillStyle = i % 2 === 0 ? '#0D9488' : '#EAB308';
+    drawRoundedRect(ctx, gx - 3.5, gy - 14, 7, 13, 3);
+    ctx.fill();
+    ctx.fillStyle = '#0F172A';
+    ctx.fillRect(gx - 1.5, gy - 16, 3, 2.5);
+  }
+
+  // 2. RIGHT NEIGHBOUR SHOPLOT: "GUNTING RAMBUT" (Classic Malaysian Barbershop)
+  const rJoinTop = tileToIso(gridSize, 0);
+  const rBackRight = tileToIso(gridSize + 2.0, 0);
+  const rFrontRight = tileToIso(gridSize + 2.0, gridSize);
+  const rJoinFront = tileToIso(gridSize, gridSize);
+
+  // Barbershop sidewalk apron
+  ctx.beginPath();
+  ctx.moveTo(tileToIso(gridSize, gridSize).sx, tileToIso(gridSize, gridSize).sy);
+  ctx.lineTo(tileToIso(gridSize + 2.0, gridSize).sx, tileToIso(gridSize + 2.0, gridSize).sy);
+  ctx.lineTo(tileToIso(gridSize + 2.0, gridSize + 1).sx, tileToIso(gridSize + 2.0, gridSize + 1).sy);
+  ctx.lineTo(tileToIso(gridSize, gridSize + 1).sx, tileToIso(gridSize, gridSize + 1).sy);
+  ctx.closePath();
+  ctx.fillStyle = isNight ? '#9C8F7E' : '#D5C7B2';
+  ctx.fill();
+
+  // Barbershop roof slab
+  ctx.beginPath();
+  ctx.moveTo(rJoinTop.sx, rJoinTop.sy - roofH);
+  ctx.lineTo(rBackRight.sx, rBackRight.sy - roofH);
+  ctx.lineTo(rFrontRight.sx, rFrontRight.sy - roofH);
+  ctx.lineTo(rJoinFront.sx, rJoinFront.sy - roofH);
+  ctx.closePath();
+  ctx.fillStyle = isNight ? '#1E3A5F' : '#2563EB';
+  ctx.fill();
+  ctx.strokeStyle = '#1E293B';
+  ctx.lineWidth = 1.5;
+  ctx.stroke();
+
+  // Barbershop front facade facing road
+  ctx.beginPath();
+  ctx.moveTo(rJoinFront.sx, rJoinFront.sy);
+  ctx.lineTo(rFrontRight.sx, rFrontRight.sy);
+  ctx.lineTo(rFrontRight.sx, rFrontRight.sy - roofH);
+  ctx.lineTo(rJoinFront.sx, rJoinFront.sy - roofH);
+  ctx.closePath();
+  ctx.fillStyle = isNight ? '#9AB2A7' : '#D1FAE5';
+  ctx.fill();
+  ctx.stroke();
+
+  // Barbershop signboard ("GUNTING RAMBUT")
+  const bSignX = (rJoinFront.sx + rFrontRight.sx) / 2;
+  const bSignY = (rJoinFront.sy + rFrontRight.sy) / 2 - roofH + 22;
+  ctx.save();
+  ctx.translate(bSignX, bSignY);
+  ctx.rotate(-0.46);
+  ctx.fillStyle = '#B91C1C';
+  drawRoundedRect(ctx, -44, -11, 88, 22, 4);
+  ctx.fill();
+  ctx.strokeStyle = '#FFFFFF';
+  ctx.lineWidth = 1.6;
+  ctx.stroke();
+  ctx.fillStyle = '#FFFFFF';
+  ctx.font = '700 8.5px "Fredoka", sans-serif';
+  ctx.textAlign = 'center';
+  ctx.fillText('GUNTING RAMBUT', 0, 3);
+  ctx.restore();
+
+  // Animated spinning Malaysian Barber Pole!
+  const bp = tileToIso(gridSize + 0.45, gridSize + 0.25);
+  const bx = bp.sx;
+  const by = bp.sy + TILE_H / 2;
+  ctx.fillStyle = '#FFFFFF';
+  drawRoundedRect(ctx, bx - 4, by - 36, 8, 28, 4);
+  ctx.fill();
+  const stripeShift = (nowSec * 14) % 8;
+  ctx.save();
+  ctx.beginPath();
+  drawRoundedRect(ctx, bx - 4, by - 36, 8, 28, 4);
+  ctx.clip();
+  for (let y = -44; y < 0; y += 8) {
+    ctx.fillStyle = '#DC2626';
+    ctx.fillRect(bx - 4, by + y + stripeShift, 8, 3);
+    ctx.fillStyle = '#2563EB';
+    ctx.fillRect(bx - 4, by + y + stripeShift + 4, 8, 2.5);
+  }
+  ctx.restore();
+  ctx.strokeStyle = '#334155';
+  ctx.lineWidth = 1;
+  drawRoundedRect(ctx, bx - 4, by - 36, 8, 28, 4);
+  ctx.stroke();
+
+  // Iconic Red Pos Malaysia Mailbox at the right corner!
+  const posP = tileToIso(gridSize + 1.35, gridSize + 0.55);
+  ctx.fillStyle = '#DC2626';
+  drawRoundedRect(ctx, posP.sx - 6, posP.sy - 12, 12, 20, 4);
+  ctx.fill();
+  ctx.fillStyle = '#18181B';
+  ctx.fillRect(posP.sx - 4, posP.sy - 6, 8, 2.2);
+  ctx.fillStyle = '#FFFFFF';
+  ctx.font = '700 5.5px sans-serif';
+  ctx.textAlign = 'center';
+  ctx.fillText('POS', posP.sx, posP.sy + 3);
+
+  ctx.restore();
+}
+
 function drawRoadAndKakiLima(
   ctx: CanvasRenderingContext2D,
   gridSize: number,
@@ -399,11 +588,11 @@ function drawRoadAndKakiLima(
   isNight: boolean,
   shopClosed = false
 ) {
-  // Asphalt Malaysian street outside Kaki Lima (ty = gridSize + 1 .. gridSize + 3)
-  const rTL = tileToIso(-1.5, gridSize + 1);
-  const rTR = tileToIso(gridSize + 1.5, gridSize + 1);
-  const rBR = tileToIso(gridSize + 1.5, gridSize + 3.1);
-  const rBL = tileToIso(-1.5, gridSize + 3.1);
+  // Asphalt Malaysian street outside Kaki Lima (ty = gridSize + 1 .. gridSize + 3.2)
+  const rTL = tileToIso(-2.4, gridSize + 1);
+  const rTR = tileToIso(gridSize + 2.4, gridSize + 1);
+  const rBR = tileToIso(gridSize + 2.4, gridSize + 3.2);
+  const rBL = tileToIso(-2.4, gridSize + 3.2);
 
   ctx.beginPath();
   ctx.moveTo(rTL.sx, rTL.sy);
@@ -411,29 +600,101 @@ function drawRoadAndKakiLima(
   ctx.lineTo(rBR.sx, rBR.sy);
   ctx.lineTo(rBL.sx, rBL.sy);
   ctx.closePath();
-  ctx.fillStyle = isNight ? '#222630' : '#353840';
+  ctx.fillStyle = isNight ? '#20242E' : '#353840';
   ctx.fill();
 
-  // Yellow Malaysian curb stripe along sidewalk edge
-  ctx.strokeStyle = isNight ? '#B88928' : '#D9A73E';
-  ctx.lineWidth = 3;
-  ctx.beginPath();
-  ctx.moveTo(rTL.sx, rTL.sy);
-  ctx.lineTo(rTR.sx, rTR.sy);
-  ctx.stroke();
+  // Iconic Malaysian Black-and-White striped road curb (Bebendul Jalan)!
+  const curbSegs = Math.max(14, gridSize * 2 + 4);
+  for (let i = 0; i < curbSegs; i++) {
+    const t0 = i / curbSegs;
+    const t1 = (i + 1) / curbSegs;
+    ctx.strokeStyle = i % 2 === 0 ? (isNight ? '#CBD5E1' : '#F8FAFC') : '#18181B';
+    ctx.lineWidth = 4;
+    ctx.beginPath();
+    ctx.moveTo(rTL.sx + (rTR.sx - rTL.sx) * t0, rTL.sy + (rTR.sy - rTL.sy) * t0);
+    ctx.lineTo(rTL.sx + (rTR.sx - rTL.sx) * t1, rTL.sy + (rTR.sy - rTL.sy) * t1);
+    ctx.stroke();
+  }
+
+  // Malaysian Bonggol (Yellow & Black Speed Bump) across the road!
+  const bTop = tileToIso(gridSize * 0.25, gridSize + 1.15);
+  const bBot = tileToIso(gridSize * 0.25, gridSize + 3.05);
+  for (let i = 0; i < 6; i++) {
+    const t0 = i / 6;
+    const t1 = (i + 1) / 6;
+    ctx.strokeStyle = i % 2 === 0 ? '#FACC15' : '#18181B';
+    ctx.lineWidth = 6;
+    ctx.beginPath();
+    ctx.moveTo(bTop.sx + (bBot.sx - bTop.sx) * t0, bTop.sy + (bBot.sy - bTop.sy) * t0);
+    ctx.lineTo(bTop.sx + (bBot.sx - bTop.sx) * t1, bTop.sy + (bBot.sy - bTop.sy) * t1);
+    ctx.stroke();
+  }
 
   // Dashed white road centerline
   ctx.save();
   ctx.strokeStyle = 'rgba(255,255,255,0.45)';
   ctx.lineWidth = 2;
   ctx.setLineDash([12, 12]);
-  const midL = tileToIso(-1.2, gridSize + 2.05);
-  const midR = tileToIso(gridSize + 1.2, gridSize + 2.05);
+  const midL = tileToIso(-2.0, gridSize + 2.1);
+  const midR = tileToIso(gridSize + 2.0, gridSize + 2.1);
   ctx.beginPath();
   ctx.moveTo(midL.sx, midL.sy);
   ctx.lineTo(midR.sx, midR.sy);
   ctx.stroke();
   ctx.restore();
+
+  // Green & White Malaysian JKR Street Signpost ("JALAN MAKAN")
+  const sp = tileToIso(-0.35, gridSize + 0.92);
+  ctx.strokeStyle = '#64748B';
+  ctx.lineWidth = 2.6;
+  ctx.beginPath();
+  ctx.moveTo(sp.sx, sp.sy + 4);
+  ctx.lineTo(sp.sx, sp.sy - 34);
+  ctx.stroke();
+  ctx.fillStyle = '#15803D';
+  drawRoundedRect(ctx, sp.sx - 26, sp.sy - 46, 52, 14, 3);
+  ctx.fill();
+  ctx.strokeStyle = '#FFFFFF';
+  ctx.lineWidth = 1.2;
+  ctx.stroke();
+  ctx.fillStyle = '#FFFFFF';
+  ctx.font = '700 6.5px "Plus Jakarta Sans", sans-serif';
+  ctx.textAlign = 'center';
+  ctx.fillText('JLN MAKAN', sp.sx, sp.sy - 36.5);
+
+  // TNB Streetlamp casting golden glow onto the Malaysian street at night!
+  const lp = tileToIso(gridSize + 0.1, gridSize + 0.92);
+  ctx.strokeStyle = '#475569';
+  ctx.lineWidth = 3;
+  ctx.beginPath();
+  ctx.moveTo(lp.sx, lp.sy + 4);
+  ctx.lineTo(lp.sx, lp.sy - 62);
+  ctx.lineTo(lp.sx - 12, lp.sy - 66);
+  ctx.stroke();
+  ctx.fillStyle = isNight ? '#FEF08A' : '#CBD5E1';
+  ctx.beginPath();
+  ctx.arc(lp.sx - 13, lp.sy - 65, 3.8, 0, Math.PI * 2);
+  ctx.fill();
+  if (isNight) {
+    const glow = ctx.createRadialGradient(lp.sx - 13, lp.sy - 55, 4, lp.sx - 13, lp.sy - 20, 62);
+    glow.addColorStop(0, 'rgba(254, 240, 138, 0.36)');
+    glow.addColorStop(1, 'rgba(254, 240, 138, 0)');
+    ctx.fillStyle = glow;
+    ctx.beginPath();
+    ctx.arc(lp.sx - 13, lp.sy - 20, 62, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  // Opposite sidewalk greenery / tropical palms along road edge
+  for (let tx = 0; tx < gridSize; tx += 3) {
+    const tp = tileToIso(tx + 0.8, gridSize + 3.45);
+    ctx.fillStyle = isNight ? '#14532D' : '#16A34A';
+    ctx.beginPath();
+    ctx.arc(tp.sx, tp.sy - 8, 13, 0, Math.PI * 2);
+    ctx.arc(tp.sx - 9, tp.sy - 2, 9, 0, Math.PI * 2);
+    ctx.arc(tp.sx + 9, tp.sy - 2, 9, 0, Math.PI * 2);
+    ctx.fill();
+  }
 
   // Kaki Lima five-foot way sidewalk row (ty = gridSize)
   const sidewalkA = kakiLimaUnlocked ? '#E5D5BA' : '#CFC3B0';
@@ -472,16 +733,17 @@ function drawStreetVehicles(
 ) {
   const sorted = [...vehicles].sort((a, b) => a.lane - b.lane);
   for (const v of sorted) {
-    const ty = gridSize + (v.lane === 0 ? 1.55 : 2.45);
+    const ty = gridSize + (v.lane === 0 ? 1.55 : 2.5);
     const p = tileToIso(v.pos, ty);
     const cx = p.sx;
     const cy = p.sy + TILE_H / 2;
 
     ctx.save();
     // Soft ground shadow
+    const isLarge = v.kind === 'myvi' || v.kind === 'teksi' || v.kind === 'lori_milo';
     ctx.fillStyle = 'rgba(0,0,0,0.32)';
     ctx.beginPath();
-    ctx.ellipse(cx, cy + 4, v.kind === 'myvi' ? 24 : 13, v.kind === 'myvi' ? 11 : 6, 0, 0, Math.PI * 2);
+    ctx.ellipse(cx, cy + 4, isLarge ? 25 : 13, isLarge ? 11 : 6, 0, 0, Math.PI * 2);
     ctx.fill();
 
     // Glowing headlight cone at Malam / Supper 2AM!
@@ -500,7 +762,21 @@ function drawStreetVehicles(
       ctx.fill();
     }
 
-    if (v.kind === 'myvi') {
+    if (v.kind === 'lori_milo') {
+      // Iconic Malaysian Green Lori Milo Van!!
+      drawIsoBox(ctx, cx, cy - 12, 46, 22, 18, '#15803D', '#166534', '#14532D', '#FEF08A');
+      ctx.fillStyle = '#FACC15';
+      ctx.font = '700 8px "Fredoka", sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText('MILO', cx, cy - 18);
+    } else if (v.kind === 'teksi') {
+      // Iconic Red & White Malaysian Teksi!
+      drawIsoBox(ctx, cx, cy - 10, 40, 19, 10, '#DC2626', '#B91C1C', '#7F1D1D');
+      drawIsoBox(ctx, cx - v.dir * 2, cy - 20, 22, 11, 8, '#FFFFFF', '#E2E8F0', '#94A3B8');
+      // Yellow TEKSI roof topper
+      ctx.fillStyle = '#FACC15';
+      ctx.fillRect(cx - 5, cy - 30, 10, 4);
+    } else if (v.kind === 'myvi') {
       // Cute isometric Myvi hatchback body
       drawIsoBox(ctx, cx, cy - 10, 38, 19, 10, v.color, v.color, '#1E293B', 'rgba(15,15,20,0.45)');
       // Cabin roof
@@ -1427,6 +1703,47 @@ function drawFurnitureItem(
       }
       break;
     }
+
+    case 'teh_tarik_statue': {
+      drawIsoBox(ctx, sx, sy + 4, 46, 23, 14, '#B45309', '#78350F', '#451A03', '#FDE047');
+      const glow = 0.75 + Math.sin(nowSec * 5) * 0.25;
+      ctx.fillStyle = `rgba(250, 204, 21, ${glow * 0.35})`;
+      ctx.beginPath();
+      ctx.arc(sx, cy - 30, 18, 0, Math.PI * 2);
+      ctx.fill();
+      // Golden Teh Tarik mugs pouring arc
+      ctx.fillStyle = '#FACC15';
+      ctx.fillRect(sx - 9, cy - 30, 10, 14);
+      ctx.fillRect(sx + 2, cy - 44, 9, 11);
+      ctx.strokeStyle = '#FEF08A';
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.moveTo(sx + 2, cy - 38);
+      ctx.quadraticCurveTo(sx - 5, cy - 38, sx - 4, cy - 26);
+      ctx.stroke();
+      break;
+    }
+
+    case 'golden_trophy': {
+      drawIsoBox(ctx, sx, sy + 4, 44, 22, 12, '#78350F', '#451A03', '#292524', '#FACC15');
+      // Radiant golden cup
+      ctx.fillStyle = '#FACC15';
+      ctx.beginPath();
+      ctx.arc(sx, cy - 30, 11, 0, Math.PI);
+      ctx.fill();
+      ctx.fillRect(sx - 11, cy - 40, 22, 10);
+      ctx.fillRect(sx - 3, cy - 20, 6, 9);
+      ctx.fillRect(sx - 9, cy - 13, 18, 4);
+      ctx.strokeStyle = '#FEF08A';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(sx - 11, cy - 34, 4.5, Math.PI * 0.5, Math.PI * 1.5);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.arc(sx + 11, cy - 34, 4.5, -Math.PI * 0.5, Math.PI * 0.5);
+      ctx.stroke();
+      break;
+    }
   }
 
   // Cooking progress bar + interactive "TAP!" badge
@@ -1984,13 +2301,21 @@ export function renderGameCanvas(
   ctx.closePath();
   ctx.fill();
 
+  const isFloor2 = state.activeFloor === 2 && state.floor2Unlocked;
+  const activeFurniture = isFloor2 ? (state.furnitureFloor2 ?? []) : state.furniture;
+
+  // 2b. Malaysian Neighbour Shoplots (Kedai Runcit & Gunting Rambut) on Ground Floor!
+  if (!isFloor2) {
+    drawMalaysianNeighbours(ctx, state.gridSize, day.isNight || isBlackout, nowSec);
+  }
+
   // 3. Back Walls + Signboard + DBKL Gred Plaque
   drawBackWalls(
     ctx,
     state.gridSize,
-    theme.wallTop,
-    theme.wallBottom,
-    state.shopName,
+    isFloor2 ? '#1E293B' : theme.wallTop,
+    isFloor2 ? '#0F172A' : theme.wallBottom,
+    isFloor2 ? `${state.shopName} · 2F VIP` : state.shopName,
     state.hygieneGrade,
     nowSec,
     state.feverTimer > 0,
@@ -2002,42 +2327,48 @@ export function renderGameCanvas(
     drawFestivalWallDecor(ctx, state.gridSize, state.activeFestival, nowSec, day.isNight && !isBlackout);
   }
 
-  // 4. Checkered Kopitiam Floor Tiles
+  // 4. Checkered Kopitiam Floor Tiles (or warm timber rooftop deck on 2F!)
   for (let ty = 0; ty < state.gridSize; ty++) {
     for (let tx = 0; tx < state.gridSize; tx++) {
       const p = tileToIso(tx, ty);
       const isEven = (tx + ty) % 2 === 0;
       const stroke = buildMode.active ? 'rgba(65, 45, 30, 0.24)' : 'rgba(65, 45, 30, 0.09)';
-      drawDiamond(ctx, p.sx, p.sy, TILE_W, TILE_H, isEven ? theme.tileA : theme.tileB, stroke);
+      const colA = isFloor2 ? '#8B5E3C' : theme.tileA;
+      const colB = isFloor2 ? '#7A5032' : theme.tileB;
+      drawDiamond(ctx, p.sx, p.sy, TILE_W, TILE_H, isEven ? colA : colB, stroke);
     }
   }
 
   // Adopted Oyen's cozy Tilam Oyen Cat Bed!
-  if (state.oyenAdopted) {
+  if (!isFloor2 && state.oyenAdopted) {
     drawTilamOyen(ctx, state.gridSize);
   }
 
-  // 5. Asphalt Street + Kaki Lima Sidewalk
-  drawRoadAndKakiLima(
-    ctx,
-    state.gridSize,
-    state.kakiLimaUnlocked,
-    buildMode.active,
-    day.isNight || isBlackout,
-    shopClosed || buildMode.active
-  );
+  // 5. Asphalt Street + Kaki Lima Sidewalk (1F only)
+  if (!isFloor2) {
+    drawRoadAndKakiLima(
+      ctx,
+      state.gridSize,
+      state.kakiLimaUnlocked,
+      buildMode.active,
+      day.isNight || isBlackout,
+      shopClosed || buildMode.active
+    );
 
-  // 5b. Ground-level Festival Decor (Deepavali Kolam / Ramadan Pelita / CNY Lion Dance)
-  if (state.activeFestival && state.activeFestival !== 'none') {
-    drawFestivalGroundDecor(ctx, state.gridSize, state.activeFestival, nowSec, day.isNight && !isBlackout);
+    // 5b. Ground-level Festival Decor (Deepavali Kolam / Ramadan Pelita / CNY Lion Dance)
+    if (state.activeFestival && state.activeFestival !== 'none') {
+      drawFestivalGroundDecor(ctx, state.gridSize, state.activeFestival, nowSec, day.isNight && !isBlackout);
+    }
   }
 
   // 6. Build Mode Ghost Tile Preview
   if (buildMode.active && buildMode.hoverTile && buildMode.selectedDefId) {
     const { tx, ty } = buildMode.hoverTile;
-    const maxY = state.kakiLimaUnlocked ? state.gridSize + 1 : state.gridSize;
+    const maxY = !isFloor2 && state.kakiLimaUnlocked ? state.gridSize + 1 : state.gridSize;
     if (tx >= 0 && ty >= 0 && tx < state.gridSize && ty < maxY) {
-      const check = canPlaceFurnitureAt(state, buildMode.selectedDefId, tx, ty, buildMode.movingUid);
+      const check = isFloor2
+        ? { ok: !activeFurniture.some((f) => f.tx === tx && f.ty === ty && f.uid !== buildMode.movingUid) }
+        : canPlaceFurnitureAt(state, buildMode.selectedDefId, tx, ty, buildMode.movingUid);
       const p = tileToIso(tx, ty);
       drawDiamond(
         ctx,
@@ -2064,7 +2395,7 @@ export function renderGameCanvas(
   const drawables: Drawable[] = [];
   const isBolaEvent = state.activeEvent?.type === 'bola_match';
 
-  for (const f of state.furniture) {
+  for (const f of activeFurniture) {
     if (buildMode.movingUid === f.uid) continue;
     const isSel = selected?.kind === 'furniture' && selected.uid === f.uid;
     drawables.push({
@@ -2179,21 +2510,23 @@ export function renderGameCanvas(
   drawables.sort((a, b) => a.depth - b.depth);
   for (const d of drawables) d.draw();
 
-  // 8. Kaki Lima String Lights & Striped Rain Canopy
-  drawKakiLimaOverhead(
-    ctx,
-    state.gridSize,
-    state.kakiLimaUnlocked,
-    state.canopyUnlocked,
-    day.isNight && !isBlackout,
-    nowSec
-  );
+  if (!isFloor2) {
+    // 8. Kaki Lima String Lights & Striped Rain Canopy
+    drawKakiLimaOverhead(
+      ctx,
+      state.gridSize,
+      state.kakiLimaUnlocked,
+      state.canopyUnlocked,
+      day.isNight && !isBlackout,
+      nowSec
+    );
 
-  // 9. Passing Malaysian Street Traffic
-  drawStreetVehicles(ctx, state.vehicles, state.gridSize, day.isNight || isBlackout);
+    // 9. Passing Malaysian Street Traffic
+    drawStreetVehicles(ctx, state.vehicles, state.gridSize, day.isNight || isBlackout);
 
-  // 9b. v5 Street Encounters (Double-Park Myvi, Convoy Bikes, Peddlers & Buzzing Lalat)
-  drawV5StreetAndFlies(ctx, state, nowSec, day.isNight || isBlackout);
+    // 9b. v5 Street Encounters (Double-Park Myvi, Convoy Bikes, Peddlers & Buzzing Lalat)
+    drawV5StreetAndFlies(ctx, state, nowSec, day.isNight || isBlackout);
+  }
 
   // 10. TNB Blackout Customer Phone Flashlights & Blinking Wall Fuse Box!
   if (isBlackout) {

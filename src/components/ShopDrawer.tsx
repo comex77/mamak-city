@@ -13,6 +13,7 @@ interface ShopDrawerProps {
   onExpandShop: (size: number, cost: number) => void;
   onUnlockKakiLima: () => void;
   onUnlockCanopy: () => void;
+  onUnlockFloor2: () => void;
 }
 
 type BuildTab = FurnitureCategory | 'storage' | 'floor' | 'expand';
@@ -37,6 +38,7 @@ export function ShopDrawer({
   onExpandShop,
   onUnlockKakiLima,
   onUnlockCanopy,
+  onUnlockFloor2,
 }: ShopDrawerProps) {
   const [tab, setTab] = useState<BuildTab>('decor');
 
@@ -175,6 +177,32 @@ export function ShopDrawer({
                 {state.canopyUnlocked ? '✅ Installed' : 'RM 220'}
               </span>
               <span className="pop-tag">Rainproof</span>
+            </div>
+          </button>
+
+          {/* Tingkat 2 (2nd Floor Aircond VIP Rooftop Deck) */}
+          <button
+            id="btn-unlock-floor2"
+            className={`build-card ${state.floor2Unlocked ? 'selected' : ''} ${
+              !state.floor2Unlocked && (state.level < 4 || state.rm < 650) ? 'locked' : ''
+            }`}
+            disabled={state.floor2Unlocked || state.level < 4 || state.rm < 650}
+            onClick={onUnlockFloor2}
+            style={{ minWidth: 195, maxWidth: 215 }}
+          >
+            <div className="build-card-top">
+              <div className="build-card-title">🏢 Tingkat 2 VIP Deck</div>
+            </div>
+            <div className="build-card-sub">
+              {state.level < 4
+                ? 'Requires Shop Lv.4. Unlock a 2nd Floor Rooftop Lounge with passive VIP income!'
+                : 'Adds a 2nd Floor Rooftop VIP Lounge (1F/2F switcher) earning passive VIP RM!'}
+            </div>
+            <div className="build-card-foot">
+              <span className="price-tag">
+                {state.floor2Unlocked ? '✅ Open (1F/2F)' : state.level < 4 ? 'Lv.4' : 'RM 650'}
+              </span>
+              <span className="pop-tag">+Passive RM</span>
             </div>
           </button>
 

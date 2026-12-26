@@ -8,6 +8,7 @@ import {
   INGREDIENT_LIST,
   KUAH_CURRIES,
   MY_PLATES,
+  REGULAR_CUSTOMERS,
   getDishPrice,
   getDishXp,
   staffXpRequired,
@@ -586,6 +587,51 @@ function updateCustomers(state: GameState, dt: number, blocked: Set<string>) {
             sound.playLevelUp();
             state.convoy = null;
           }
+        }
+
+        // Perang Mamak (Rival Shoplot Showdown) progress!
+        if (state.rivalBattle) {
+          state.rivalBattle.playerServed += 1;
+          if (state.rivalBattle.playerServed >= state.rivalBattle.target) {
+            state.rm += 450;
+            state.stats.rm_earned += 450;
+            state.popularity = Math.min(50, state.popularity + 2.5);
+            state.rivalWins = (state.rivalWins ?? 0) + 1;
+            if (!state.inventory) state.inventory = {};
+            state.inventory['golden_trophy'] = (state.inventory['golden_trophy'] ?? 0) + 1;
+            const mid = Math.floor(state.gridSize / 2);
+            spawnFloatingText(
+              state,
+              mid,
+              mid,
+              '🏆 MENANG PERANG MAMAK! +RM 450 & PIALA!',
+              '#FACC15',
+              1.4
+            );
+            spawnParticles(state, mid, mid, 'coin', 20);
+            sound.playLevelUp();
+            state.rivalBattle = null;
+            state.nextRivalIn = 110;
+          }
+        }
+
+        // Named Regular Customers Friendship Hearts (♥ Lv.1..Lv.5)
+        if (Math.random() < 0.35) {
+          const reg = pick(REGULAR_CUSTOMERS);
+          if (!state.regulars) state.regulars = {};
+          const cur = state.regulars[reg.id] ?? { visits: 0, level: 1 };
+          cur.visits += 1;
+          const nextLv = Math.min(5, 1 + Math.floor(cur.visits / 3));
+          if (nextLv > cur.level) {
+            cur.level = nextLv;
+            spawnFloatingText(state, c.x, c.y - 0.5, `❤️ ${reg.name} ♥ Lv.${cur.level}!`, '#F472B6', 1.12);
+          } else if (cur.level >= 5) {
+            const loyalTip = Math.max(8, Math.round(finalEarnings * 0.5));
+            state.rm += loyalTip;
+            state.stats.rm_earned += loyalTip;
+            spawnFloatingText(state, c.x, c.y - 0.45, `❤️ ${reg.name} 2× Tip +RM ${loyalTip}`, '#F472B6', 1.0);
+          }
+          state.regulars[reg.id] = cur;
         }
 
         if (state.feverTimer <= 0) {
@@ -1532,8 +1578,9 @@ function updateInspector(state: GameState, dt: number, blocked: Set<string>) {
 // PASSING MALAYSIAN STREET TRAFFIC (Kapcai Motorbikes & Myvi Cars)
 function updateVehicles(state: GameState, dt: number) {
   state.nextVehicleIn -= dt;
-  if (state.nextVehicleIn <= 0 && state.vehicles.length < 3) {
-    const kind = Math.random() < 0.56 ? 'kapcai' : 'myvi';
+  if (state.nextVehicleIn <= 0 && state.vehicles.length < 4) {
+    const r = Math.random();
+    const kind = r < 0.42 ? 'kapcai' : r < 0.72 ? 'myvi' : r < 0.88 ? 'teksi' : 'lori_milo';
     const lane: 0 | 1 = Math.random() < 0.5 ? 0 : 1;
     const dir: 1 | -1 = lane === 0 ? 1 : -1;
     const colors =
@@ -1544,12 +1591,17 @@ function updateVehicles(state: GameState, dt: number) {
       id: makeUid('veh'),
       kind,
       lane,
-      pos: dir === 1 ? -2.8 : state.gridSize + 2.8,
-      speed: kind === 'kapcai' ? 3.2 + Math.random() * 1.1 : 2.3 + Math.random() * 0.8,
+      pos: dir === 1 ? -3.0 : state.gridSize + 3.0,
+      speed:
+        kind === 'kapcai'
+          ? 3.2 + Math.random() * 1.1
+          : kind === 'lori_milo'
+            ? 1.9 + Math.random() * 0.5
+            : 2.3 + Math.random() * 0.8,
       color: pick(colors),
       dir,
     });
-    state.nextVehicleIn = 3.2 + Math.random() * 4.2;
+    state.nextVehicleIn = 2.6 + Math.random() * 3.4;
   }
 
   for (let i = state.vehicles.length - 1; i >= 0; i--) {
@@ -2044,6 +2096,104 @@ function updateV5Encounters(state: GameState, dt: number) {
       sound.playOrderPop();
     }
   }
+
+  // 10. Perang Mamak (Rival Shoplot Showdown)
+  if (state.rivalBattle) {
+    state.rivalBattle.remaining -= dt;
+    state.rivalBattle.rivalTickTimer -= dt;
+    if (state.rivalBattle.rivalTickTimer <= 0) {
+      state.rivalBattle.rivalServed += 1;
+      state.rivalBattle.rivalTickTimer = 7.5 + Math.random() * 2.5;
+    }
+    if (
+      state.rivalBattle.remaining <= 0 ||
+      state.rivalBattle.rivalServed >= state.rivalBattle.target
+    ) {
+      state.rivalBattle = null;
+      state.nextRivalIn = 95;
+    }
+  } else {
+    state.nextRivalIn = (state.nextRivalIn ?? 80) - dt;
+    if (state.nextRivalIn <= 0 && state.level >= 2) {
+      startRivalBattle(state);
+    }
+  }
+
+  // 11. Tingkat 2 (2nd Floor Rooftop VIP Lounge) passive income!
+  if (state.floor2Unlocked && (state.furnitureFloor2?.length ?? 0) > 0) {
+    state.floor2PassiveTimer = (state.floor2PassiveTimer ?? 8) - dt;
+    if (state.floor2PassiveTimer <= 0) {
+      const vipIncome = 10 + (state.furnitureFloor2?.length ?? 0) * 5;
+      state.rm += vipIncome;
+      state.stats.rm_earned += vipIncome;
+      state.floor2PassiveTimer = 10;
+      if (state.activeFloor === 2) {
+        const mid = Math.floor(state.gridSize / 2);
+        spawnFloatingText(state, mid, mid, `🏢 2F VIP Lounge +RM ${vipIncome}`, '#FDE047', 1.1);
+        spawnParticles(state, mid, mid, 'coin', 5);
+      }
+    }
+  }
+}
+
+export function startRivalBattle(state: GameState): void {
+  if (state.rivalBattle) return;
+  state.rivalBattle = {
+    rivalName: pick(['Kopi Hipster RM 28', 'Bistro Viral Bangsar', 'Cafe Matcha Atas']),
+    playerServed: 0,
+    rivalServed: 0,
+    target: 8,
+    remaining: 65,
+    duration: 65,
+    rivalTickTimer: 8,
+  };
+  sound.playFever();
+}
+
+export function claimRodaPrize(state: GameState, prizeId: string): string {
+  const today = new Date().toISOString().slice(0, 10);
+  if (state.lastSpinDate && state.lastSpinDate !== today) {
+    state.dailyStreak = Math.min(7, (state.dailyStreak ?? 1) + 1);
+  }
+  state.lastSpinDate = today;
+
+  if (prizeId === 'rm_250') {
+    state.rm += 250;
+    state.stats.rm_earned += 250;
+    sound.playCash();
+    return '💰 Won RM 250 from Roda Mamak!';
+  }
+  if (prizeId === 'rm_600') {
+    state.rm += 600;
+    state.stats.rm_earned += 600;
+    sound.playLevelUp();
+    return '💎 JACKPOT! Won RM 600 from Roda Mamak!';
+  }
+  if (prizeId === 'spices_6') {
+    for (let i = 0; i < 6; i++) {
+      const ing = pick(INGREDIENT_LIST).id;
+      state.ingredients[ing] = (state.ingredients[ing] ?? 0) + 1;
+    }
+    sound.playCrate();
+    return '🌶️ Won 6× Rare Malaysian Spices!';
+  }
+  if (prizeId === 'turbo_all') {
+    for (const st of state.staff) {
+      st.stamina = 100;
+      st.boostTimer = 45;
+    }
+    sound.playFever();
+    return '⚡ ALL CREW MILO TURBO (45s)!';
+  }
+  if (prizeId === 'fever_full') {
+    state.feverMeter = 100;
+    sound.playFever();
+    return '🧋 100% TEH TARIK FEVER READY!';
+  }
+  if (!state.inventory) state.inventory = {};
+  state.inventory['teh_tarik_statue'] = (state.inventory['teh_tarik_statue'] ?? 0) + 1;
+  sound.playLevelUp();
+  return '🏆 Won Patung Teh Tarik Emas (+9.5★ Pop) — check Storage tab!';
 }
 
 export function settleBossKira(state: GameState, tableUid: string): boolean {
