@@ -17,14 +17,14 @@ export function LeaderboardModal({
   const [copied, setCopied] = useState(false);
   const branch = BRANCH_MAP[state.activeBranch ?? 'kl'];
 
-  // Deterministic shareable shop code
+  // Deterministic shareable shop badge ID (distinct from MAMAK-XXXXXX Cloud Save codes)
   const hash = Math.abs(
     state.shopName.split('').reduce((acc, ch) => acc * 31 + ch.charCodeAt(0), state.level * 13)
   )
     .toString(36)
     .toUpperCase()
     .slice(0, 4);
-  const shopCode = `MAMAK-${hash}`;
+  const shopCode = `SHOP-${hash}`;
 
   const playerEntry = {
     name: `${state.shopName} (YOU)`,
@@ -40,9 +40,24 @@ export function LeaderboardModal({
     playerEntry,
   ].sort((a, b) => b.pop * 100 + b.rm * 0.01 - (a.pop * 100 + a.rm * 0.01));
 
-  const copyCode = () => {
-    const shareText = `🧋 Visit my Mamak City shop "${state.shopName}"! Code: ${shopCode} | Lv.${state.level} | ⭐ ${state.popularity.toFixed(1)}/50 | Lifetime RM ${state.stats.rm_earned.toLocaleString()}`;
-    navigator.clipboard?.writeText(shareText).catch(() => {});
+  const copyCode = async () => {
+    const shareText = `🧋 Visit my Mamak City shop "${state.shopName}" (${shopCode})! Lv.${state.level} | ⭐ ${state.popularity.toFixed(1)}/50 | Lifetime RM ${state.stats.rm_earned.toLocaleString()} — Play free: https://mamakcity.wanji.my`;
+    try {
+      await navigator.clipboard.writeText(shareText);
+    } catch {
+      const ta = document.createElement('textarea');
+      ta.value = shareText;
+      ta.style.position = 'fixed';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.select();
+      try {
+        document.execCommand('copy');
+      } catch {
+        // ignore
+      }
+      document.body.removeChild(ta);
+    }
     setCopied(true);
     window.setTimeout(() => setCopied(false), 2000);
   };

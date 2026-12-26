@@ -709,6 +709,7 @@ export function App() {
 
   const handleHireStaff = (candidateId: string) => {
     const state = stateRef.current;
+    if (state.staff.some((s) => s.candidateId === candidateId)) return;
     const c = STAFF_CANDIDATES.find((cand) => cand.id === candidateId);
     if (!c || state.rm < c.hireCost || state.level < c.unlockLevel) return;
     state.rm -= c.hireCost;
@@ -791,6 +792,14 @@ export function App() {
     if (state.gridSize >= size || state.rm < cost) return;
     state.rm -= cost;
     state.gridSize = size;
+    if (state.busker) {
+      state.busker.y = size;
+      state.busker.x = Math.min(state.busker.x, size - 1);
+    }
+    if (state.peddler) {
+      state.peddler.y = size;
+      state.peddler.x = Math.min(state.peddler.x, size - 1);
+    }
     sound.playLevelUp();
     saveGameState(state);
     showToast(`Shop expanded to ${size}×${size} shoplot! 🎉`);
@@ -1520,9 +1529,14 @@ export function App() {
               state={state}
               onClose={() => setActiveModal('none')}
               onRenameShop={(name) => {
-                state.shopName = name;
+                const clean = name.trim().slice(0, 28);
+                if (!clean) {
+                  showToast('Please enter a shop name!');
+                  return;
+                }
+                state.shopName = clean;
                 saveGameState(state);
-                showToast(`Signboard updated to "${name}"!`);
+                showToast(`Signboard updated to "${clean}"!`);
                 forceUi();
               }}
               onSelectFestival={(festivalId: FestivalId) => {

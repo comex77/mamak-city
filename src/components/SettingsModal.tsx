@@ -36,10 +36,39 @@ export function SettingsModal({
   const [transferMsg, setTransferMsg] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
-  const handleCopyOfflineCode = () => {
+  const copyTextSafe = async (text: string): Promise<boolean> => {
+    try {
+      if (navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(text);
+        return true;
+      }
+    } catch {
+      // fall through to textarea fallback for in-app browsers
+    }
+    try {
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      ta.setAttribute('readonly', '');
+      ta.style.position = 'fixed';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.select();
+      const ok = document.execCommand('copy');
+      document.body.removeChild(ta);
+      return ok;
+    } catch {
+      return false;
+    }
+  };
+
+  const handleCopyOfflineCode = async () => {
     const code = exportSaveCode(state);
-    navigator.clipboard?.writeText(code).catch(() => {});
-    setTransferMsg('📋 Offline Save Code (MC6-...) copied! Send it to your other phone/laptop & paste to restore.');
+    const copiedOk = await copyTextSafe(code);
+    setTransferMsg(
+      copiedOk
+        ? '📋 Offline Save Code (MC6-...) copied! Send it to your other phone/laptop & paste to restore.'
+        : `📋 Copy this code manually: ${code.slice(0, 28)}...`
+    );
   };
 
   const handleCloudUpload = async () => {
@@ -49,8 +78,12 @@ export function SettingsModal({
     setBusy(false);
     if (res.ok) {
       setCloudCode(res.code);
-      navigator.clipboard?.writeText(res.code).catch(() => {});
-      setTransferMsg(`☁️ Saved! Your 6-letter Cloud Code is ${res.code} (copied to clipboard!)`);
+      const copiedOk = await copyTextSafe(res.code);
+      setTransferMsg(
+        copiedOk
+          ? `☁️ Saved! Your 6-letter Cloud Code is ${res.code} (copied to clipboard!)`
+          : `☁️ Saved! Write down your 6-letter Cloud Code: ${res.code}`
+      );
     } else {
       setTransferMsg(res.error);
     }
