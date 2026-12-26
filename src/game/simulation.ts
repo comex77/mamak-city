@@ -96,6 +96,9 @@ export function spawnFloatingText(
   color = '#FFF4D6',
   scale = 1
 ) {
+  if (state.floatingTexts.length >= 6) {
+    state.floatingTexts.shift();
+  }
   state.floatingTexts.push({
     id: makeUid('ft'),
     x,
@@ -103,8 +106,8 @@ export function spawnFloatingText(
     z: 36,
     text,
     color,
-    life: 1.5,
-    maxLife: 1.5,
+    life: 1.35,
+    maxLife: 1.35,
     scale,
   });
 }
@@ -1751,7 +1754,20 @@ export function stepSimulation(state: GameState, rawDt: number) {
   }
 
   computeMetrics(state);
+  stepVisualEffects(state, dt);
 
+  // Update dropped ingredient crates
+  for (let i = state.crates.length - 1; i >= 0; i--) {
+    const cr = state.crates[i];
+    cr.life -= dt;
+    cr.bobPhase += dt * 4.2;
+    if (cr.life <= 0) {
+      collectCrate(state, cr.id, true);
+    }
+  }
+}
+
+export function stepVisualEffects(state: GameState, dt: number) {
   // Update floating texts
   for (let i = state.floatingTexts.length - 1; i >= 0; i--) {
     const ft = state.floatingTexts[i];
@@ -1769,16 +1785,6 @@ export function stepSimulation(state: GameState, rawDt: number) {
     p.z += p.vz * dt;
     if (p.kind === 'coin') p.vz -= 75 * dt;
     if (p.life <= 0) state.particles.splice(i, 1);
-  }
-
-  // Update dropped ingredient crates
-  for (let i = state.crates.length - 1; i >= 0; i--) {
-    const cr = state.crates[i];
-    cr.life -= dt;
-    cr.bobPhase += dt * 4.2;
-    if (cr.life <= 0) {
-      collectCrate(state, cr.id, true);
-    }
   }
 }
 

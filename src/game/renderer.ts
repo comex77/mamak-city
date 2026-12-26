@@ -1093,7 +1093,8 @@ function drawFurnitureItem(
   isSelected: boolean,
   isBolaEvent: boolean,
   isNight: boolean,
-  alpha = 1
+  alpha = 1,
+  hideStatusBadges = false
 ) {
   const { sx, sy } = tileToIso(item.tx, item.ty);
   ctx.save();
@@ -1810,7 +1811,7 @@ function drawFurnitureItem(
   ctx.restore();
 
   // Cooking progress bar + interactive "TAP!" badge
-  if (isStove(item.defId) && item.cookingOrderId) {
+  if (!hideStatusBadges && isStove(item.defId) && item.cookingOrderId) {
     const pct = Math.max(0, Math.min(1, item.cookProgress ?? 0));
     const bx = sx - 20;
     const by = cy - 52;
@@ -1837,8 +1838,9 @@ function drawFurnitureItem(
 
   // Dirty interactive clean prompt
   if (
-    (isTable(item.defId) && item.dirty) ||
-    (item.defId === 'toilet' && (item.dirtLevel ?? 0) >= 25 && !item.occupiedBy)
+    !hideStatusBadges &&
+    ((isTable(item.defId) && item.dirty) ||
+      (item.defId === 'toilet' && (item.dirtLevel ?? 0) >= 25 && !item.occupiedBy))
   ) {
     const bob = Math.sin(nowSec * 6) * 2.5;
     const py = item.defId === 'toilet' ? cy - 72 + bob : cy - 38 + bob;
@@ -1852,7 +1854,7 @@ function drawFurnitureItem(
   }
 
   // "Boss, Kira!" quick-tap bill badge
-  if (isTable(item.defId) && item.billReady) {
+  if (!hideStatusBadges && isTable(item.defId) && item.billReady) {
     const bob = Math.sin(nowSec * 8) * 2.5;
     const py = item.dirty ? cy - 56 + bob : cy - 40 + bob;
     ctx.fillStyle = '#D97706';
@@ -2484,111 +2486,124 @@ export function renderGameCanvas(
     const isSel = selected?.kind === 'furniture' && selected.uid === f.uid;
     drawables.push({
       depth: f.tx + f.ty + 0.1,
-      draw: () => drawFurnitureItem(ctx, f, nowSec, isSel, isBolaEvent, day.isNight && !isBlackout),
-    });
-  }
-
-  for (const s of state.staff) {
-    const isSel = selected?.kind === 'staff' && selected.uid === s.uid;
-    drawables.push({
-      depth: s.x + s.y + 0.35,
       draw: () =>
-        drawCharacter(ctx, s.x, s.y, {
-          skin: s.skinColor,
-          hair: s.hairColor,
-          shirt: s.shirtColor,
-          animPhase: s.animPhase,
-          isMoving: s.path.length > 0 || s.state === 'cooking' || s.state === 'cleaning',
-          isStaff: true,
-          role: s.role,
-          outfit: s.outfit,
-          carryingDishId: s.carryingDishId,
-          stamina: s.stamina,
-          turbo: s.boostTimer > 0 || state.feverTimer > 0,
-          bubbleText: s.bubbleText,
-          selected: isSel,
-          seated: s.state === 'resting',
-        }),
+        drawFurnitureItem(
+          ctx,
+          f,
+          nowSec,
+          isSel,
+          isBolaEvent,
+          day.isNight && !isBlackout,
+          1,
+          buildMode.active
+        ),
     });
   }
 
-  for (const c of state.customers) {
-    if (c.state === 'using_toilet') continue;
-    const isSel = selected?.kind === 'customer' && selected.uid === c.uid;
-    const seated = c.state === 'seated_ordering' || c.state === 'waiting_food' || c.state === 'eating';
-    drawables.push({
-      depth: c.x + c.y + (seated ? 0.25 : 0.4),
-      draw: () =>
-        drawCharacter(ctx, c.x, c.y, {
-          skin: c.skinColor,
-          hair: c.hairColor,
-          shirt: c.shirtColor,
-          animPhase: c.animPhase,
-          isMoving: c.path.length > 0,
-          isStaff: false,
-          isVip: c.isVip,
-          patience:
-            c.state === 'seated_ordering' || c.state === 'waiting_food' ? c.patience : undefined,
-          bubbleText: c.bubbleText,
-          bubbleEmoji: c.bubbleEmoji,
-          selected: isSel,
-          seated,
-        }),
-    });
-  }
+  // Hide 1F people, speech bubbles & clutter while decorating in Build Mode (or when viewing 2F!)
+  if (!isFloor2 && !buildMode.active) {
+    for (const s of state.staff) {
+      const isSel = selected?.kind === 'staff' && selected.uid === s.uid;
+      drawables.push({
+        depth: s.x + s.y + 0.35,
+        draw: () =>
+          drawCharacter(ctx, s.x, s.y, {
+            skin: s.skinColor,
+            hair: s.hairColor,
+            shirt: s.shirtColor,
+            animPhase: s.animPhase,
+            isMoving: s.path.length > 0 || s.state === 'cooking' || s.state === 'cleaning',
+            isStaff: true,
+            role: s.role,
+            outfit: s.outfit,
+            carryingDishId: s.carryingDishId,
+            stamina: s.stamina,
+            turbo: s.boostTimer > 0 || state.feverTimer > 0,
+            bubbleText: s.bubbleText,
+            selected: isSel,
+            seated: s.state === 'resting',
+          }),
+      });
+    }
 
-  if (state.oyen) {
-    const oyen = state.oyen;
-    drawables.push({
-      depth: oyen.x + oyen.y + 0.42,
-      draw: () => drawOyenCat(ctx, oyen, selected?.kind === 'oyen', nowSec),
-    });
-  }
+    for (const c of state.customers) {
+      if (c.state === 'using_toilet') continue;
+      const isSel = selected?.kind === 'customer' && selected.uid === c.uid;
+      const seated = c.state === 'seated_ordering' || c.state === 'waiting_food' || c.state === 'eating';
+      drawables.push({
+        depth: c.x + c.y + (seated ? 0.25 : 0.4),
+        draw: () =>
+          drawCharacter(ctx, c.x, c.y, {
+            skin: c.skinColor,
+            hair: c.hairColor,
+            shirt: c.shirtColor,
+            animPhase: c.animPhase,
+            isMoving: c.path.length > 0,
+            isStaff: false,
+            isVip: c.isVip,
+            patience:
+              c.state === 'seated_ordering' || c.state === 'waiting_food' ? c.patience : undefined,
+            bubbleText: c.bubbleText,
+            bubbleEmoji: c.bubbleEmoji,
+            selected: isSel,
+            seated,
+          }),
+      });
+    }
 
-  if (state.busker) {
-    const busker = state.busker;
-    drawables.push({
-      depth: busker.x + busker.y + 0.43,
-      draw: () => drawBusker(ctx, busker, selected?.kind === 'busker', nowSec),
-    });
-  }
+    if (state.oyen) {
+      const oyen = state.oyen;
+      drawables.push({
+        depth: oyen.x + oyen.y + 0.42,
+        draw: () => drawOyenCat(ctx, oyen, selected?.kind === 'oyen', nowSec),
+      });
+    }
 
-  if (state.tapauOrder) {
-    const order = state.tapauOrder;
-    drawables.push({
-      depth: state.gridSize * 2 + 0.5,
-      draw: () => drawTapauRider(ctx, order, state.gridSize, nowSec),
-    });
-  }
+    if (state.busker) {
+      const busker = state.busker;
+      drawables.push({
+        depth: busker.x + busker.y + 0.43,
+        draw: () => drawBusker(ctx, busker, selected?.kind === 'busker', nowSec),
+      });
+    }
 
-  if (state.inspector && state.inspector.phase !== 'warning') {
-    const insp = state.inspector;
-    drawables.push({
-      depth: insp.x + insp.y + 0.44,
-      draw: () => drawInspector(ctx, insp),
-    });
-  }
+    if (state.tapauOrder) {
+      const order = state.tapauOrder;
+      drawables.push({
+        depth: state.gridSize * 2 + 0.5,
+        draw: () => drawTapauRider(ctx, order, state.gridSize, nowSec),
+      });
+    }
 
-  for (const cr of state.crates) {
-    const ing = INGREDIENTS[cr.ingredientId];
-    drawables.push({
-      depth: cr.x + cr.y + 0.45,
-      draw: () => {
-        const p = tileToIso(cr.x, cr.y);
-        const bob = Math.sin(cr.bobPhase) * 4;
-        const cx = p.sx;
-        const cy = p.sy + TILE_H / 2 - 12 + bob;
-        ctx.fillStyle = 'rgba(255, 224, 102, 0.38)';
-        ctx.beginPath();
-        ctx.arc(cx, cy, 16, 0, Math.PI * 2);
-        ctx.fill();
-        drawIsoBox(ctx, cx, cy + 5, 22, 11, 11, '#E8B059', '#C07D2D', '#995D1C');
-        ctx.font = '13px sans-serif';
-        ctx.textAlign = 'center';
-        ctx.textBaseline = 'middle';
-        ctx.fillText(ing?.emoji ?? '📦', cx, cy - 8);
-      },
-    });
+    if (state.inspector && state.inspector.phase !== 'warning') {
+      const insp = state.inspector;
+      drawables.push({
+        depth: insp.x + insp.y + 0.44,
+        draw: () => drawInspector(ctx, insp),
+      });
+    }
+
+    for (const cr of state.crates) {
+      const ing = INGREDIENTS[cr.ingredientId];
+      drawables.push({
+        depth: cr.x + cr.y + 0.45,
+        draw: () => {
+          const p = tileToIso(cr.x, cr.y);
+          const bob = Math.sin(cr.bobPhase) * 4;
+          const cx = p.sx;
+          const cy = p.sy + TILE_H / 2 - 12 + bob;
+          ctx.fillStyle = 'rgba(255, 224, 102, 0.38)';
+          ctx.beginPath();
+          ctx.arc(cx, cy, 16, 0, Math.PI * 2);
+          ctx.fill();
+          drawIsoBox(ctx, cx, cy + 5, 22, 11, 11, '#E8B059', '#C07D2D', '#995D1C');
+          ctx.font = '13px sans-serif';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillText(ing?.emoji ?? '📦', cx, cy - 8);
+        },
+      });
+    }
   }
 
   drawables.sort((a, b) => a.depth - b.depth);
@@ -2605,15 +2620,17 @@ export function renderGameCanvas(
       nowSec
     );
 
-    // 9. Passing Malaysian Street Traffic
-    drawStreetVehicles(ctx, state.vehicles, state.gridSize, day.isNight || isBlackout);
+    if (!buildMode.active) {
+      // 9. Passing Malaysian Street Traffic
+      drawStreetVehicles(ctx, state.vehicles, state.gridSize, day.isNight || isBlackout);
 
-    // 9b. v5 Street Encounters (Double-Park Myvi, Convoy Bikes, Peddlers & Buzzing Lalat)
-    drawV5StreetAndFlies(ctx, state, nowSec, day.isNight || isBlackout);
+      // 9b. v5 Street Encounters (Double-Park Myvi, Convoy Bikes, Peddlers & Buzzing Lalat)
+      drawV5StreetAndFlies(ctx, state, nowSec, day.isNight || isBlackout);
+    }
   }
 
   // 10. TNB Blackout Customer Phone Flashlights & Blinking Wall Fuse Box!
-  if (isBlackout) {
+  if (isBlackout && !isFloor2 && !buildMode.active) {
     for (const c of state.customers) {
       if (c.state === 'using_toilet') continue;
       const p = tileToIso(c.x, c.y);
@@ -2641,20 +2658,24 @@ export function renderGameCanvas(
     ctx.restore();
   }
 
-  // 12. Floating Feedback Texts
+  // 12. Floating Feedback Texts (crisp rounded pill badges so text is always sharp)
   for (const ft of state.floatingTexts) {
     const iso = tileToIso(ft.x, ft.y);
     const alpha = Math.min(1, (ft.life / ft.maxLife) * 1.6);
     ctx.save();
     ctx.globalAlpha = alpha;
-    const sz = Math.round(13 * (ft.scale ?? 1));
+    const sz = Math.round(12 * (ft.scale ?? 1));
     ctx.font = `700 ${sz}px "Fredoka", sans-serif`;
     ctx.textAlign = 'center';
-    ctx.lineWidth = 3.5;
-    ctx.strokeStyle = 'rgba(35, 20, 12, 0.85)';
-    ctx.strokeText(ft.text, iso.sx, iso.sy + TILE_H / 2 - ft.z);
+    ctx.textBaseline = 'middle';
+    const fx = iso.sx;
+    const fy = iso.sy + TILE_H / 2 - ft.z;
+    const tw = ctx.measureText(ft.text).width;
+    ctx.fillStyle = 'rgba(28, 16, 10, 0.76)';
+    drawRoundedRect(ctx, fx - tw / 2 - 7, fy - sz * 0.7, tw + 14, sz * 1.4, 8);
+    ctx.fill();
     ctx.fillStyle = ft.color;
-    ctx.fillText(ft.text, iso.sx, iso.sy + TILE_H / 2 - ft.z);
+    ctx.fillText(ft.text, fx, fy + 0.5);
     ctx.restore();
   }
 
@@ -3287,115 +3308,120 @@ export function hitTestCanvas(
   | { kind: 'customer'; uid: string }
   | { kind: 'furniture'; uid: string }
   | null {
-  // 0. TNB Blackout Wall Fuse Box (highest priority when active!)
-  if (state.blackout) {
-    const p = worldToScreen(0, Math.min(2, state.gridSize - 1), width, height, camera, state.gridSize);
-    if (Math.hypot(clientX - p.sx, clientY - (p.sy - 52 * camera.zoom)) < 36 * camera.zoom) {
-      return { kind: 'fusebox' };
+  const isFloor2 = state.activeFloor === 2 && state.floor2Unlocked;
+  const activeFurniture = isFloor2 ? (state.furnitureFloor2 ?? []) : state.furniture;
+
+  if (!isFloor2) {
+    // 0. TNB Blackout Wall Fuse Box (highest priority when active!)
+    if (state.blackout) {
+      const p = worldToScreen(0, Math.min(2, state.gridSize - 1), width, height, camera, state.gridSize);
+      if (Math.hypot(clientX - p.sx, clientY - (p.sy - 52 * camera.zoom)) < 36 * camera.zoom) {
+        return { kind: 'fusebox' };
+      }
+    }
+
+    // 0a. Pop-Up Pasar Malam Stall tap!
+    if (state.pasarMalam) {
+      const p = worldToScreen(
+        Math.max(1, state.gridSize - 2),
+        state.gridSize + 0.35,
+        width,
+        height,
+        camera,
+        state.gridSize
+      );
+      if (Math.hypot(clientX - p.sx, clientY - (p.sy - 12 * camera.zoom)) < 44 * camera.zoom) {
+        return { kind: 'pasarmalam' };
+      }
+    }
+
+    // 0b. Buzzing Lalat (Houseflies) — tap to swat!
+    for (const fl of state.flies ?? []) {
+      const p = worldToScreen(fl.tx, fl.ty, width, height, camera, state.gridSize);
+      const fx = p.sx + Math.cos(fl.angle) * 14 * camera.zoom;
+      const fy = p.sy + (TILE_H / 2 - 22 + Math.sin(fl.angle * 1.6) * 7) * camera.zoom;
+      if (Math.hypot(clientX - fx, clientY - fy) < 26 * camera.zoom) {
+        return { kind: 'fly', id: fl.id };
+      }
+    }
+
+    // 0c. Double-Park Honking Myvi
+    if (state.doublePark) {
+      const midTx = Math.max(1.8, state.gridSize * 0.45);
+      const p = worldToScreen(midTx, state.gridSize + 1.72, width, height, camera, state.gridSize);
+      if (Math.hypot(clientX - p.sx, clientY - (p.sy - 12 * camera.zoom)) < 44 * camera.zoom) {
+        return { kind: 'doublepark' };
+      }
+    }
+
+    // 0d. Abang Tisu / Mak Cik Karipap Peddler
+    if (state.peddler) {
+      const p = worldToScreen(state.peddler.x, state.peddler.y, width, height, camera, state.gridSize);
+      if (Math.hypot(clientX - p.sx, clientY - (p.sy - 12 * camera.zoom)) < 32 * camera.zoom) {
+        return { kind: 'peddler' };
+      }
+    }
+
+    // 1. Crates
+    for (const cr of state.crates) {
+      const p = worldToScreen(cr.x, cr.y, width, height, camera, state.gridSize);
+      if (Math.hypot(clientX - p.sx, clientY - (p.sy + 4 * camera.zoom)) < 28 * camera.zoom) {
+        return { kind: 'crate', id: cr.id };
+      }
+    }
+
+    // 2. Parked Tapau Delivery Rider
+    if (state.tapauOrder) {
+      const p = worldToScreen(
+        state.gridSize - 1.1,
+        state.gridSize + 0.55,
+        width,
+        height,
+        camera,
+        state.gridSize
+      );
+      if (Math.hypot(clientX - p.sx, clientY - (p.sy - 12 * camera.zoom)) < 36 * camera.zoom) {
+        return { kind: 'tapau' };
+      }
+    }
+
+    // 3. Kucing Oyen!
+    if (state.oyen) {
+      const p = worldToScreen(state.oyen.x, state.oyen.y, width, height, camera, state.gridSize);
+      if (Math.hypot(clientX - p.sx, clientY - (p.sy + 6 * camera.zoom)) < 28 * camera.zoom) {
+        return { kind: 'oyen' };
+      }
+    }
+
+    // 4. Kaki Lima Busker!
+    if (state.busker) {
+      const p = worldToScreen(state.busker.x, state.busker.y, width, height, camera, state.gridSize);
+      if (Math.hypot(clientX - p.sx, clientY - (p.sy - 10 * camera.zoom)) < 30 * camera.zoom) {
+        return { kind: 'busker' };
+      }
+    }
+
+    // 5. Staff
+    for (const s of state.staff) {
+      const p = worldToScreen(s.x, s.y, width, height, camera, state.gridSize);
+      if (Math.hypot(clientX - p.sx, clientY - (p.sy - 8 * camera.zoom)) < 24 * camera.zoom) {
+        return { kind: 'staff', uid: s.uid };
+      }
+    }
+
+    // 6. Customers
+    for (const c of state.customers) {
+      if (c.state === 'using_toilet') continue;
+      const p = worldToScreen(c.x, c.y, width, height, camera, state.gridSize);
+      if (Math.hypot(clientX - p.sx, clientY - (p.sy - 8 * camera.zoom)) < 22 * camera.zoom) {
+        return { kind: 'customer', uid: c.uid };
+      }
     }
   }
 
-  // 0a. Pop-Up Pasar Malam Stall tap!
-  if (state.pasarMalam) {
-    const p = worldToScreen(
-      Math.max(1, state.gridSize - 2),
-      state.gridSize + 0.35,
-      width,
-      height,
-      camera,
-      state.gridSize
-    );
-    if (Math.hypot(clientX - p.sx, clientY - (p.sy - 12 * camera.zoom)) < 44 * camera.zoom) {
-      return { kind: 'pasarmalam' };
-    }
-  }
-
-  // 0b. Buzzing Lalat (Houseflies) — tap to swat!
-  for (const fl of state.flies ?? []) {
-    const p = worldToScreen(fl.tx, fl.ty, width, height, camera, state.gridSize);
-    const fx = p.sx + Math.cos(fl.angle) * 14 * camera.zoom;
-    const fy = p.sy + (TILE_H / 2 - 22 + Math.sin(fl.angle * 1.6) * 7) * camera.zoom;
-    if (Math.hypot(clientX - fx, clientY - fy) < 26 * camera.zoom) {
-      return { kind: 'fly', id: fl.id };
-    }
-  }
-
-  // 0c. Double-Park Honking Myvi
-  if (state.doublePark) {
-    const midTx = Math.max(1.8, state.gridSize * 0.45);
-    const p = worldToScreen(midTx, state.gridSize + 1.72, width, height, camera, state.gridSize);
-    if (Math.hypot(clientX - p.sx, clientY - (p.sy - 12 * camera.zoom)) < 44 * camera.zoom) {
-      return { kind: 'doublepark' };
-    }
-  }
-
-  // 0d. Abang Tisu / Mak Cik Karipap Peddler
-  if (state.peddler) {
-    const p = worldToScreen(state.peddler.x, state.peddler.y, width, height, camera, state.gridSize);
-    if (Math.hypot(clientX - p.sx, clientY - (p.sy - 12 * camera.zoom)) < 32 * camera.zoom) {
-      return { kind: 'peddler' };
-    }
-  }
-
-  // 1. Crates
-  for (const cr of state.crates) {
-    const p = worldToScreen(cr.x, cr.y, width, height, camera, state.gridSize);
-    if (Math.hypot(clientX - p.sx, clientY - (p.sy + 4 * camera.zoom)) < 28 * camera.zoom) {
-      return { kind: 'crate', id: cr.id };
-    }
-  }
-
-  // 2. Parked Tapau Delivery Rider
-  if (state.tapauOrder) {
-    const p = worldToScreen(
-      state.gridSize - 1.1,
-      state.gridSize + 0.55,
-      width,
-      height,
-      camera,
-      state.gridSize
-    );
-    if (Math.hypot(clientX - p.sx, clientY - (p.sy - 12 * camera.zoom)) < 36 * camera.zoom) {
-      return { kind: 'tapau' };
-    }
-  }
-
-  // 3. Kucing Oyen!
-  if (state.oyen) {
-    const p = worldToScreen(state.oyen.x, state.oyen.y, width, height, camera, state.gridSize);
-    if (Math.hypot(clientX - p.sx, clientY - (p.sy + 6 * camera.zoom)) < 28 * camera.zoom) {
-      return { kind: 'oyen' };
-    }
-  }
-
-  // 4. Kaki Lima Busker!
-  if (state.busker) {
-    const p = worldToScreen(state.busker.x, state.busker.y, width, height, camera, state.gridSize);
-    if (Math.hypot(clientX - p.sx, clientY - (p.sy - 10 * camera.zoom)) < 30 * camera.zoom) {
-      return { kind: 'busker' };
-    }
-  }
-
-  // 5. Staff
-  for (const s of state.staff) {
-    const p = worldToScreen(s.x, s.y, width, height, camera, state.gridSize);
-    if (Math.hypot(clientX - p.sx, clientY - (p.sy - 8 * camera.zoom)) < 24 * camera.zoom) {
-      return { kind: 'staff', uid: s.uid };
-    }
-  }
-
-  // 6. Customers
-  for (const c of state.customers) {
-    if (c.state === 'using_toilet') continue;
-    const p = worldToScreen(c.x, c.y, width, height, camera, state.gridSize);
-    if (Math.hypot(clientX - p.sx, clientY - (p.sy - 8 * camera.zoom)) < 22 * camera.zoom) {
-      return { kind: 'customer', uid: c.uid };
-    }
-  }
-
-  // 7. Furniture via exact isometric tile
+  // 7. Furniture via exact isometric tile (supports both 1F and 2F!)
   const tile = screenToTile(clientX, clientY, width, height, camera, state.gridSize);
-  const furn = state.furniture.find((f) => f.tx === tile.tx && f.ty === tile.ty);
+  const furn = activeFurniture.find((f) => f.tx === tile.tx && f.ty === tile.ty);
   if (furn) {
     return { kind: 'furniture', uid: furn.uid };
   }
@@ -3408,7 +3434,7 @@ export function hitTestCanvas(
     camera,
     state.gridSize
   );
-  const furnAbove = state.furniture.find(
+  const furnAbove = activeFurniture.find(
     (f) => f.tx === tileAbove.tx && f.ty === tileAbove.ty
   );
   if (furnAbove && FURNITURE_MAP[furnAbove.defId]) {

@@ -398,27 +398,27 @@ export function TopHud({
         <div
           className="event-banner"
           id="renovation-pause-banner"
-          style={{ borderColor: '#f59e0b', background: 'rgba(69, 36, 15, 0.95)' }}
+          style={{ borderColor: '#f59e0b', background: 'rgba(69, 36, 15, 0.94)' }}
         >
           <span className="event-banner-emoji">🛠️</span>
           <div className="event-banner-text">
-            <strong>SEDANG UBAHSUAI (Renovating — Paused)</strong>
-            <span>Customers, patience &amp; timers are paused while you decorate. Click Done when ready!</span>
+            <strong>Renovation Mode (Paused)</strong>
+            <span>Crowd safely hidden while you decorate — tap tiles to place, tap Done when ready!</span>
           </div>
         </div>
       ) : isPaused ? (
         <div
           className="event-banner"
           id="shop-paused-banner"
-          style={{ borderColor: '#ef4444', background: 'rgba(69, 15, 15, 0.95)' }}
+          style={{ borderColor: '#ef4444', background: 'rgba(69, 15, 15, 0.94)' }}
         >
           <span className="event-banner-emoji">🪧</span>
           <div className="event-banner-text">
-            <strong>KEDAI TUTUP (Shop Closed &amp; Paused)</strong>
-            <span>Take your time upgrading menus, hiring staff, or redesigning without losing Popularity ★.</span>
+            <strong>Shop Paused</strong>
+            <span>Customers &amp; timers are safely paused — upgrade or decorate at your own pace!</span>
           </div>
           <button id="btn-resume-shop" className="btn btn-primary btn-sm" onClick={onTogglePause}>
-            ▶ Buka Kedai
+            ▶ Resume Shop
           </button>
         </div>
       ) : state.blackout ? (

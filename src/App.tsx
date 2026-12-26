@@ -55,6 +55,7 @@ import {
   spawnParticles,
   startRivalBattle,
   stepSimulation,
+  stepVisualEffects,
   swatFly,
   tipBusker,
   triggerBolaGoalCheer,
@@ -186,8 +187,12 @@ export function App() {
       const dt = Math.min(0.08, (now - lastTime) / 1000);
       lastTime = now;
 
-      if (!showStartRef.current && !isPausedRef.current && !buildModeRef.current.active) {
-        stepSimulation(stateRef.current, dt);
+      if (!showStartRef.current) {
+        if (!isPausedRef.current && !buildModeRef.current.active) {
+          stepSimulation(stateRef.current, dt);
+        } else {
+          stepVisualEffects(stateRef.current, dt);
+        }
       }
 
       const canvas = canvasRef.current;
@@ -263,6 +268,7 @@ export function App() {
         setBuildMode((b) => ({ ...b, active: false, selectedDefId: null, movingUid: null }));
         setActiveModal('none');
         setSelected(null);
+        setCleanView(false);
       }
     };
     window.addEventListener('keydown', onKeyDown);
@@ -478,9 +484,9 @@ export function App() {
         state,
         tile.tx,
         tile.ty,
-        fromStorage ? `📦 Placed ${def.name} (Free)` : `+${def.popularity}★ ${def.name}`,
+        fromStorage ? '📦 Placed' : def.popularity > 0 ? `+${def.popularity}★` : '✨ Placed',
         '#A7F3A0',
-        1.0
+        0.95
       );
       spawnParticles(state, tile.tx, tile.ty, 'sparkle', 7);
       sound.playPlace();
@@ -563,7 +569,7 @@ export function App() {
     }
 
     if (hit.kind === 'furniture') {
-      const f = state.furniture.find((item) => item.uid === hit.uid);
+      const f = getActiveFurnitureList().find((item) => item.uid === hit.uid);
       if (f) {
         // Immediate satisfying gameplay tap actions first!
         if (isStove(f.defId) && f.cookingOrderId) {
@@ -1116,6 +1122,7 @@ export function App() {
               state.activeFloor = state.activeFloor === 2 ? 1 : 2;
               sound.playClick();
               setSelected(null);
+              setBuildMode((b) => ({ ...b, movingUid: null }));
               showToast(
                 state.activeFloor === 2
                   ? '🏢 Tingkat 2 Aircond VIP Rooftop Deck!'

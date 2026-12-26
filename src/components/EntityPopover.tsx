@@ -222,7 +222,11 @@ export function EntityPopover({
     );
   }
 
-  const furn = state.furniture.find((f) => f.uid === selected.uid);
+  const activeFurniture =
+    state.activeFloor === 2 && state.floor2Unlocked
+      ? (state.furnitureFloor2 ?? [])
+      : state.furniture;
+  const furn = activeFurniture.find((f) => f.uid === selected.uid);
   if (!furn) return null;
   const def = FURNITURE_MAP[furn.defId];
   if (!def) return null;
