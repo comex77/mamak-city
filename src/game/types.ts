@@ -432,6 +432,27 @@ export interface RegularProgress {
   level: number; // 1..5 hearts
 }
 
+export type WeatherType = 'clear' | 'panas_terik' | 'ribut_petir';
+
+export interface PasarMalamState {
+  remaining: number;
+  duration: number;
+  combo: number;
+  served: number;
+  earnedRm: number;
+}
+
+export interface CateringContract {
+  id: string;
+  client: string;
+  emoji: string;
+  target: number;
+  served: number;
+  remaining: number;
+  duration: number;
+  rewardRm: number;
+}
+
 export interface GameState {
   shopName: string;
   rm: number;
@@ -506,6 +527,18 @@ export interface GameState {
   activeFloor: 1 | 2;
   furnitureFloor2: PlacedFurniture[];
   floor2PassiveTimer: number;
+  // v7 Pasar Malam, Catering, Mascot Squad & Dynamic Malaysian Weather
+  weather: WeatherType;
+  weatherTimer: number;
+  lightningFlash: number;
+  pasarMalam: PasarMalamState | null;
+  nextPasarMalamIn: number;
+  catering: CateringContract | null;
+  nextCateringIn: number;
+  tompokAdopted: boolean;
+  tompokX: number;
+  tompokY: number;
+  muraiAdopted: boolean;
   activeMenu: Record<DishCategory, string>;
   unlockedDishes: string[];
   dishLevels: Record<string, number>; // dishId -> 1..10

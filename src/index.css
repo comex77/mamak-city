@@ -1648,7 +1648,7 @@ h3,
 .tapau-widget {
   position: fixed;
   left: 12px;
-  top: 72px;
+  top: 124px;
   z-index: 21;
   width: min(255px, calc(100vw - 24px));
   background: linear-gradient(180deg, #fffdf7 0%, #f7ebd4 100%);

@@ -1,5 +1,6 @@
 import { sound } from './audio';
 import {
+  CATERING_CONTRACTS,
   CUSTOMER_ARCHETYPES,
   DISH_MAP,
   EVENTS_DATA,
@@ -547,17 +548,49 @@ function updateCustomers(state: GameState, dt: number, blocked: Set<string>) {
           spawnParticles(state, c.x, c.y, 'sparkle', 10);
         }
 
-        // v5 Regional Branch + Karma Aura bonuses
+        // v5 Regional Branch + Karma Aura + v7 Weather bonuses
         const branchRmMult =
           state.activeBranch === 'penang' ? 1.12 : state.activeBranch === 'johor' ? 1.15 : 1.0;
         const karmaMult = (state.karmaAuraTimer ?? 0) > 0 ? 1.15 : 1.0;
-        const finalEarnings = Math.round(earnings * branchRmMult * karmaMult);
+        const dishCat = DISH_MAP[c.dishId]?.category;
+        const weatherMult =
+          state.weather === 'panas_terik' && (dishCat === 'drink' || dishCat === 'dessert')
+            ? 2.0
+            : state.weather === 'ribut_petir' && (dishCat === 'starter' || dishCat === 'main')
+              ? 1.35
+              : 1.0;
+        const finalEarnings = Math.round(earnings * branchRmMult * karmaMult * weatherMult);
         const finalXp = Math.round(xpGain * (state.activeBranch === 'sarawak' ? 1.2 : 1.0));
 
         state.rm += finalEarnings;
         state.stats.rm_earned += finalEarnings;
         state.stats.dishes_served += 1;
         state.popularity = Math.min(50, state.popularity + (c.isVip ? 0.8 : 0.18));
+
+        // Tempahan Kenduri / Office Catering progress!
+        if (state.catering) {
+          state.catering.served += 1;
+          if (state.catering.served >= state.catering.target) {
+            const cReward = state.catering.rewardRm;
+            const cClient = state.catering.client;
+            state.rm += cReward;
+            state.stats.rm_earned += cReward;
+            state.popularity = Math.min(50, state.popularity + 2.0);
+            const mid = Math.floor(state.gridSize / 2);
+            spawnFloatingText(
+              state,
+              mid,
+              state.gridSize,
+              `📦 ${cClient} SIAP! +RM ${cReward}!`,
+              '#4ADE80',
+              1.35
+            );
+            spawnParticles(state, mid, state.gridSize, 'coin', 18);
+            sound.playLevelUp();
+            state.catering = null;
+            state.nextCateringIn = 75;
+          }
+        }
 
         // Grab-and-go Mak Cik Karipap instant bonus!
         if ((state.karipapStock ?? 0) > 0) {
@@ -2134,6 +2167,124 @@ function updateV5Encounters(state: GameState, dt: number) {
       }
     }
   }
+
+  // 12. v7 Dynamic Malaysian Weather (Clear / Panas Terik / Ribut Petir + Rain-on-Zinc-Roof Sound!)
+  if ((state.lightningFlash ?? 0) > 0) {
+    state.lightningFlash = Math.max(0, state.lightningFlash - dt * 2.4);
+  }
+  state.weatherTimer = (state.weatherTimer ?? 50) - dt;
+  if (state.weatherTimer <= 0) {
+    const nextMap: Record<string, 'clear' | 'panas_terik' | 'ribut_petir'> = {
+      clear: Math.random() < 0.5 ? 'panas_terik' : 'ribut_petir',
+      panas_terik: Math.random() < 0.55 ? 'ribut_petir' : 'clear',
+      ribut_petir: 'clear',
+    };
+    state.weather = nextMap[state.weather ?? 'clear'] ?? 'clear';
+    state.weatherTimer = 50 + Math.random() * 22;
+    sound.setRainSoundEnabled(state.weather === 'ribut_petir');
+  }
+  if (state.weather === 'ribut_petir') {
+    sound.setRainSoundEnabled(true);
+    if (Math.random() < dt * 0.12) {
+      state.lightningFlash = 0.9;
+      sound.playThunder();
+    }
+  } else {
+    sound.setRainSoundEnabled(false);
+  }
+
+  // 13. v7 Kucing Tompok (Tuxedo Cat Mascot) — patrols floor & auto-swats sneaky Lalat!
+  if (state.tompokAdopted) {
+    const t = state.totalTimePlayed;
+    state.tompokX = Math.max(1, Math.min(state.gridSize - 2, state.gridSize * 0.5 + Math.sin(t * 0.55) * 2.0));
+    state.tompokY = Math.max(1.5, Math.min(state.gridSize - 1.5, state.gridSize * 0.55 + Math.cos(t * 0.42) * 1.6));
+    if ((state.flies?.length ?? 0) > 0) {
+      const targetFly = state.flies[0];
+      state.flies.splice(0, 1);
+      state.rm += 4;
+      state.stats.rm_earned += 4;
+      spawnFloatingText(state, targetFly.tx, targetFly.ty, '🐈‍⬛ Tompok Swat! +RM 4', '#A7F3D0', 1.0);
+      spawnParticles(state, targetFly.tx, targetFly.ty, 'sparkle', 6);
+      sound.playSwat();
+    }
+  }
+
+  // 14. v7 Burung Murai Songbird — calms all waiting customers slowly!
+  if (state.muraiAdopted) {
+    for (const c of state.customers) {
+      if (c.state === 'seated_ordering' || c.state === 'waiting_food') {
+        c.patience = Math.min(100, c.patience + dt * 0.65);
+      }
+    }
+  }
+
+  // 15. v7 Pop-Up Pasar Malam Rush (35s sidewalk tapping frenzy!)
+  if (state.pasarMalam) {
+    state.pasarMalam.remaining -= dt;
+    if (state.pasarMalam.remaining <= 0) {
+      state.pasarMalam = null;
+      state.nextPasarMalamIn = 70 + Math.random() * 25;
+    }
+  } else {
+    state.nextPasarMalamIn = (state.nextPasarMalamIn ?? 48) - dt;
+    if (state.nextPasarMalamIn <= 0 && !state.blackout) {
+      state.pasarMalam = {
+        remaining: 32,
+        duration: 32,
+        combo: 0,
+        served: 0,
+        earnedRm: 0,
+      };
+      sound.playOrderPop();
+    }
+  }
+
+  // 16. v7 Tempahan Kenduri / Office Catering Contract
+  if (state.catering) {
+    state.catering.remaining -= dt;
+    if (state.catering.remaining <= 0) {
+      state.catering = null;
+      state.nextCateringIn = 65 + Math.random() * 25;
+    }
+  } else {
+    state.nextCateringIn = (state.nextCateringIn ?? 40) - dt;
+    if (state.nextCateringIn <= 0 && !state.convoy) {
+      const tpl = pick(CATERING_CONTRACTS);
+      state.catering = {
+        id: makeUid('cat'),
+        client: tpl.client,
+        emoji: tpl.emoji,
+        target: tpl.target,
+        served: 0,
+        remaining: tpl.duration,
+        duration: tpl.duration,
+        rewardRm: tpl.rewardRm,
+      };
+      sound.playOrderPop();
+    }
+  }
+}
+
+export function servePasarMalamTap(state: GameState): { ok: boolean; earned: number; combo: number } {
+  if (!state.pasarMalam) return { ok: false, earned: 0, combo: 0 };
+  state.pasarMalam.combo = Math.min(10, state.pasarMalam.combo + 1);
+  state.pasarMalam.served += 1;
+  const earned = 8 + state.pasarMalam.combo * 3;
+  state.pasarMalam.earnedRm += earned;
+  state.rm += earned;
+  state.stats.rm_earned += earned;
+  const sx = Math.max(1, state.gridSize - 2);
+  spawnFloatingText(
+    state,
+    sx,
+    state.gridSize + 0.3,
+    `🎪 ${state.pasarMalam.combo}× PASAR! +RM ${earned}`,
+    '#FDE047',
+    1.15
+  );
+  spawnParticles(state, sx, state.gridSize + 0.3, 'coin', 4);
+  sound.playCash();
+  return { ok: true, earned, combo: state.pasarMalam.combo };
 }
 
 export function startRivalBattle(state: GameState): void {

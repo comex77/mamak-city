@@ -1584,3 +1584,10 @@ export const RODA_PRIZES = [
   { id: 'fever_full', label: '100% Fever', emoji: '🧋', color: '#9333ea' },
   { id: 'statue', label: 'Gold Statue!', emoji: '🏆', color: '#b91c1c' },
 ];
+
+export const CATERING_CONTRACTS = [
+  { client: 'KLCC Office Lunch', emoji: '🏢', target: 6, duration: 55, rewardRm: 520 },
+  { client: 'Kenduri Kahwin Taman', emoji: '💍', target: 9, duration: 70, rewardRm: 880 },
+  { client: 'Bank Negara Breakfast', emoji: '🏦', target: 7, duration: 60, rewardRm: 640 },
+  { client: 'Universiti Malaya Supper', emoji: '🎓', target: 10, duration: 75, rewardRm: 1050 },
+];

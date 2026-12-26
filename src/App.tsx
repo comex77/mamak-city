@@ -49,6 +49,7 @@ import {
   packTapauOrder,
   petOyen,
   resolveDoublePark,
+  servePasarMalamTap,
   settleBossKira,
   spawnFloatingText,
   spawnParticles,
@@ -514,6 +515,12 @@ export function App() {
         saveGameState(state);
         forceUi();
       }
+      return;
+    }
+
+    if (hit.kind === 'pasarmalam') {
+      servePasarMalamTap(state);
+      forceUi();
       return;
     }
 
@@ -1066,6 +1073,10 @@ export function App() {
               sound.playOrderPop();
               setShowKuahGame(true);
             }}
+            onServePasarMalam={() => {
+              servePasarMalamTap(state);
+              forceUi();
+            }}
             onOpenPhoto={capturePolaroid}
             onOpenRoda={() => {
               sound.playClick();
@@ -1113,6 +1124,7 @@ export function App() {
               sound.muted = state.muted;
               sound.setMusicEnabled(state.musicOn && !state.muted);
               sound.setAmbienceEnabled(state.ambienceOn && !state.muted);
+              sound.setRainSoundEnabled(!state.muted && state.weather === 'ribut_petir');
               saveGameState(state);
               forceUi();
             }}
@@ -1258,6 +1270,30 @@ export function App() {
                 sound.playLevelUp();
                 saveGameState(state);
                 showToast('🏢 Tingkat 2 VIP Rooftop Deck unlocked! Place VIP tables for passive RM!');
+                forceUi();
+              }}
+              onAdoptTompok={() => {
+                if (state.tompokAdopted || state.level < 3 || state.rm < 180) return;
+                state.rm -= 180;
+                state.tompokAdopted = true;
+                const mid = Math.floor(state.gridSize / 2);
+                spawnFloatingText(state, mid, mid, '🐈‍⬛ KUCING TOMPOK ADOPTED!', '#FFE169', 1.2);
+                spawnParticles(state, mid, mid, 'sparkle', 14);
+                sound.playLevelUp();
+                saveGameState(state);
+                showToast('🐈‍⬛ Kucing Tompok joined your shop! Auto-swats Lalat flies for +RM 4!');
+                forceUi();
+              }}
+              onAdoptMurai={() => {
+                if (state.muraiAdopted || state.level < 4 || state.rm < 220) return;
+                state.rm -= 220;
+                state.muraiAdopted = true;
+                const mid = Math.floor(state.gridSize / 2);
+                spawnFloatingText(state, mid, state.gridSize, '🐦 BURUNG MURAI SINGING!', '#7CE8C8', 1.2);
+                spawnParticles(state, mid, state.gridSize, 'sparkle', 14);
+                sound.playLevelUp();
+                saveGameState(state);
+                showToast('🐦 Burung Murai cage hung on Kaki Lima! Customers stay calm longer!');
                 forceUi();
               }}
             />

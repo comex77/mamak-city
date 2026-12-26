@@ -636,6 +636,85 @@ class SoundEngine {
     g.connect(ctx.destination);
     src.start(now);
   }
+
+  // Cozy Malaysian rain-on-zinc-roof continuous sound for Ribut Petir!
+  private rainSource: AudioBufferSourceNode | null = null;
+  private rainGain: GainNode | null = null;
+
+  public setRainSoundEnabled(enabled: boolean) {
+    if (!enabled || this.muted) {
+      if (this.rainSource) {
+        try {
+          this.rainSource.stop();
+        } catch {
+          // ignore
+        }
+        this.rainSource.disconnect();
+        this.rainSource = null;
+      }
+      if (this.rainGain) {
+        this.rainGain.disconnect();
+        this.rainGain = null;
+      }
+      return;
+    }
+    if (this.rainSource) return;
+    const ctx = this.ensureContext();
+    if (!ctx) return;
+
+    const len = ctx.sampleRate * 3;
+    const buf = ctx.createBuffer(1, len, ctx.sampleRate);
+    const ch = buf.getChannelData(0);
+    for (let i = 0; i < len; i++) {
+      ch[i] = (Math.random() * 2 - 1) * 0.45;
+    }
+    const src = ctx.createBufferSource();
+    src.buffer = buf;
+    src.loop = true;
+
+    // Bandpass gives that unmistakable metallic zinc-roof rain patter!
+    const bp = ctx.createBiquadFilter();
+    bp.type = 'bandpass';
+    bp.frequency.value = 1850;
+    bp.Q.value = 0.65;
+
+    const g = ctx.createGain();
+    g.gain.value = 0.038;
+
+    src.connect(bp);
+    bp.connect(g);
+    g.connect(ctx.destination);
+    src.start();
+    this.rainSource = src;
+    this.rainGain = g;
+  }
+
+  public playThunder() {
+    const ctx = this.ensureContext();
+    if (!ctx) return;
+    const now = ctx.currentTime;
+    const len = Math.floor(ctx.sampleRate * 1.4);
+    const buf = ctx.createBuffer(1, len, ctx.sampleRate);
+    const ch = buf.getChannelData(0);
+    let last = 0;
+    for (let i = 0; i < len; i++) {
+      last = (last + 0.04 * (Math.random() * 2 - 1)) / 1.04;
+      ch[i] = last * 3.5;
+    }
+    const src = ctx.createBufferSource();
+    src.buffer = buf;
+    const lp = ctx.createBiquadFilter();
+    lp.type = 'lowpass';
+    lp.frequency.value = 150;
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(0.001, now);
+    g.gain.linearRampToValueAtTime(0.18, now + 0.12);
+    g.gain.exponentialRampToValueAtTime(0.001, now + 1.38);
+    src.connect(lp);
+    lp.connect(g);
+    g.connect(ctx.destination);
+    src.start(now);
+  }
 }
 
 export const sound = new SoundEngine();

@@ -14,6 +14,8 @@ interface ShopDrawerProps {
   onUnlockKakiLima: () => void;
   onUnlockCanopy: () => void;
   onUnlockFloor2: () => void;
+  onAdoptTompok: () => void;
+  onAdoptMurai: () => void;
 }
 
 type BuildTab = FurnitureCategory | 'storage' | 'floor' | 'expand';
@@ -39,6 +41,8 @@ export function ShopDrawer({
   onUnlockKakiLima,
   onUnlockCanopy,
   onUnlockFloor2,
+  onAdoptTompok,
+  onAdoptMurai,
 }: ShopDrawerProps) {
   const [tab, setTab] = useState<BuildTab>('decor');
 
@@ -203,6 +207,58 @@ export function ShopDrawer({
                 {state.floor2Unlocked ? '✅ Open (1F/2F)' : state.level < 4 ? 'Lv.4' : 'RM 650'}
               </span>
               <span className="pop-tag">+Passive RM</span>
+            </div>
+          </button>
+
+          {/* Kucing Tompok Shop Mascot */}
+          <button
+            id="btn-adopt-tompok"
+            className={`build-card ${state.tompokAdopted ? 'selected' : ''} ${
+              !state.tompokAdopted && (state.level < 3 || state.rm < 180) ? 'locked' : ''
+            }`}
+            disabled={state.tompokAdopted || state.level < 3 || state.rm < 180}
+            onClick={onAdoptTompok}
+            style={{ minWidth: 195, maxWidth: 215 }}
+          >
+            <div className="build-card-top">
+              <div className="build-card-title">🐈‍⬛ Kucing Tompok</div>
+            </div>
+            <div className="build-card-sub">
+              {state.level < 3 && !state.tompokAdopted
+                ? 'Requires Shop Lv.3. Tuxedo shop cat patrols & auto-swats sneaky Lalat flies!'
+                : 'Tuxedo cat patrols your floor & auto-swats sneaky Lalat flies (+RM 4 each)!'}
+            </div>
+            <div className="build-card-foot">
+              <span className="price-tag">
+                {state.tompokAdopted ? '✅ Adopted' : state.level < 3 ? 'Lv.3' : 'RM 180'}
+              </span>
+              <span className="pop-tag">Auto-Swat</span>
+            </div>
+          </button>
+
+          {/* Burung Murai Songbird Mascot */}
+          <button
+            id="btn-adopt-murai"
+            className={`build-card ${state.muraiAdopted ? 'selected' : ''} ${
+              !state.muraiAdopted && (state.level < 4 || state.rm < 220) ? 'locked' : ''
+            }`}
+            disabled={state.muraiAdopted || state.level < 4 || state.rm < 220}
+            onClick={onAdoptMurai}
+            style={{ minWidth: 195, maxWidth: 215 }}
+          >
+            <div className="build-card-top">
+              <div className="build-card-title">🐦 Burung Murai</div>
+            </div>
+            <div className="build-card-sub">
+              {state.level < 4 && !state.muraiAdopted
+                ? 'Requires Shop Lv.4. Golden songbird cage on the Kaki Lima calms waiting guests!'
+                : 'Swaying golden songbird cage on the Kaki Lima! Melodic chirps slow impatience!'}
+            </div>
+            <div className="build-card-foot">
+              <span className="price-tag">
+                {state.muraiAdopted ? '✅ Singing' : state.level < 4 ? 'Lv.4' : 'RM 220'}
+              </span>
+              <span className="pop-tag">Calm Aura</span>
             </div>
           </button>
 

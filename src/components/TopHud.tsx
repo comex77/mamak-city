@@ -27,6 +27,7 @@ interface TopHudProps {
   onTriggerGoalCheer: () => void;
   onOpenRotiShow: () => void;
   onOpenKuahOrder: () => void;
+  onServePasarMalam: () => void;
   onOpenPhoto: () => void;
   onOpenRoda: () => void;
   onToggleFloor: () => void;
@@ -48,6 +49,7 @@ export function TopHud({
   onTriggerGoalCheer,
   onOpenRotiShow,
   onOpenKuahOrder,
+  onServePasarMalam,
   onOpenPhoto,
   onOpenRoda,
   onToggleFloor,
@@ -122,6 +124,36 @@ export function TopHud({
             <span>{day.emoji}</span>
             <span>{day.label}</span>
           </div>
+
+          {state.weather && state.weather !== 'clear' && (
+            <div
+              className="hud-pill"
+              id="hud-weather-pill"
+              style={
+                state.weather === 'panas_terik'
+                  ? {
+                      background: 'linear-gradient(135deg, #fef3c7 0%, #fde68a 100%)',
+                      borderColor: '#f59e0b',
+                      color: '#78350f',
+                    }
+                  : {
+                      background: 'linear-gradient(135deg, #e0f2fe 0%, #cbd5e1 100%)',
+                      borderColor: '#0284c7',
+                      color: '#0f172a',
+                    }
+              }
+              title={
+                state.weather === 'panas_terik'
+                  ? 'Panas Terik! Cold drinks & desserts earn 2× RM!'
+                  : 'Ribut Petir! Cozy zinc-roof rain & +35% RM on hot dishes!'
+              }
+            >
+              <span>{state.weather === 'panas_terik' ? '☀️ Panas' : '⛈️ Ribut'}</span>
+              <span className="sub-val hide-sm">
+                {state.weather === 'panas_terik' ? '2× Cold' : '+35% Hot'}
+              </span>
+            </div>
+          )}
 
           {branch && (
             <button
@@ -410,6 +442,44 @@ export function TopHud({
           <button id="btn-start-kuah-order" className="btn btn-warm btn-sm" onClick={onOpenKuahOrder}>
             🍛 Scoop Kuah!
           </button>
+        </div>
+      ) : state.pasarMalam ? (
+        <div
+          className="event-banner"
+          id="pasar-malam-banner"
+          style={{ borderColor: '#f59e0b', background: 'rgba(124, 45, 18, 0.96)' }}
+        >
+          <span className="event-banner-emoji">🎪</span>
+          <div className="event-banner-text">
+            <strong>
+              POP-UP PASAR MALAM RUSH! ({state.pasarMalam.combo}× Combo · RM{' '}
+              {state.pasarMalam.earnedRm})
+            </strong>
+            <span>Tap the sidewalk stall or SERVE! to sling Air Balang, Satay &amp; Murtabak!</span>
+          </div>
+          <button
+            id="btn-serve-pasar-malam"
+            className="btn btn-warm btn-sm"
+            onClick={onServePasarMalam}
+          >
+            🎪 SERVE! ({Math.ceil(state.pasarMalam.remaining)}s)
+          </button>
+        </div>
+      ) : state.catering ? (
+        <div
+          className="event-banner"
+          id="catering-banner"
+          style={{ borderColor: '#38bdf8', background: 'rgba(12, 74, 110, 0.96)' }}
+        >
+          <span className="event-banner-emoji">{state.catering.emoji}</span>
+          <div className="event-banner-text">
+            <strong>
+              TEMPAHAN KATERING: {state.catering.client} ({state.catering.served}/
+              {state.catering.target} · +RM {state.catering.rewardRm})
+            </strong>
+            <span>Mamak Catering Van parked outside! Serve dishes fast before time runs out!</span>
+          </div>
+          <span className="event-timer">{Math.ceil(state.catering.remaining)}s</span>
         </div>
       ) : state.rivalBattle ? (
         <div

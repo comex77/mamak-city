@@ -2590,20 +2590,38 @@ export function renderGameCanvas(
     ctx.restore();
   }
 
-  // 14. Screen-space Weather Effect: Hujan Lebat Rain Streaks!
-  if (state.activeEvent?.type === 'hujan_lebat') {
+  // 14. Screen-space Dynamic Malaysian Weather (Panas Terik / Hujan Lebat / Ribut Petir + Lightning!)
+  if (state.weather === 'panas_terik' && !day.isNight && !isBlackout) {
     ctx.save();
-    ctx.strokeStyle = 'rgba(174, 224, 248, 0.38)';
-    ctx.lineWidth = 1.4;
-    const rainCount = 70;
+    const sunGrad = ctx.createRadialGradient(width * 0.85, 0, 20, width * 0.85, 0, width * 0.65);
+    sunGrad.addColorStop(0, 'rgba(254, 240, 138, 0.22)');
+    sunGrad.addColorStop(1, 'rgba(251, 146, 60, 0)');
+    ctx.fillStyle = sunGrad;
+    ctx.fillRect(0, 0, width, height);
+    ctx.restore();
+  }
+
+  if (state.activeEvent?.type === 'hujan_lebat' || state.weather === 'ribut_petir') {
+    ctx.save();
+    const isStorm = state.weather === 'ribut_petir';
+    ctx.strokeStyle = isStorm ? 'rgba(186, 230, 253, 0.5)' : 'rgba(174, 224, 248, 0.38)';
+    ctx.lineWidth = isStorm ? 1.8 : 1.4;
+    const rainCount = isStorm ? 105 : 70;
     for (let i = 0; i < rainCount; i++) {
-      const rx = ((i * 97.3 + nowSec * 220) % (width + 120)) - 60;
-      const ry = ((i * 61.7 + nowSec * 520) % (height + 80)) - 40;
+      const rx = ((i * 97.3 + nowSec * (isStorm ? 280 : 220)) % (width + 120)) - 60;
+      const ry = ((i * 61.7 + nowSec * (isStorm ? 640 : 520)) % (height + 80)) - 40;
       ctx.beginPath();
       ctx.moveTo(rx, ry);
-      ctx.lineTo(rx - 9, ry + 22);
+      ctx.lineTo(rx - 11, ry + 25);
       ctx.stroke();
     }
+    ctx.restore();
+  }
+
+  if ((state.lightningFlash ?? 0) > 0.02) {
+    ctx.save();
+    ctx.fillStyle = `rgba(241, 245, 249, ${Math.min(0.65, state.lightningFlash * 0.65)})`;
+    ctx.fillRect(0, 0, width, height);
     ctx.restore();
   }
 }
@@ -3045,6 +3063,95 @@ function drawV5StreetAndFlies(
     ctx.stroke();
   }
 
+  // 5. v7 Kucing Tompok (Adopted Tuxedo Cat Mascot patrolling floor!)
+  if (state.tompokAdopted) {
+    const tp = tileToIso(state.tompokX ?? 4, state.tompokY ?? 4);
+    const sx = tp.sx;
+    const baseY = tp.sy + TILE_H / 2 + 2;
+    const bob = Math.abs(Math.sin(nowSec * 5.5)) * 2.5;
+    ctx.fillStyle = 'rgba(0,0,0,0.22)';
+    ctx.beginPath();
+    ctx.ellipse(sx, baseY + 2, 10, 5, 0, 0, Math.PI * 2);
+    ctx.fill();
+    // Tuxedo black body + white chest
+    ctx.fillStyle = '#18181B';
+    ctx.beginPath();
+    ctx.ellipse(sx, baseY - 7 - bob, 10, 6.2, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#FFFFFF';
+    ctx.beginPath();
+    ctx.arc(sx + 3, baseY - 5 - bob, 4, 0, Math.PI * 2);
+    ctx.fill();
+    // Head + ears
+    ctx.fillStyle = '#18181B';
+    ctx.beginPath();
+    ctx.arc(sx + 6, baseY - 14 - bob, 6, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#4ADE80';
+    ctx.beginPath();
+    ctx.arc(sx + 4.5, baseY - 14.5 - bob, 1.2, 0, Math.PI * 2);
+    ctx.arc(sx + 8, baseY - 14.5 - bob, 1.2, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  // 6. v7 Burung Murai Songbird Cage hanging on the Kaki Lima!
+  if (state.muraiAdopted) {
+    const mp = tileToIso(0.35, state.gridSize + 0.15);
+    const sway = Math.sin(nowSec * 2.2) * 2.2;
+    const cx = mp.sx + sway;
+    const cy = mp.sy - 36;
+    ctx.strokeStyle = '#92400E';
+    ctx.lineWidth = 1.6;
+    ctx.beginPath();
+    ctx.moveTo(mp.sx, mp.sy - 56);
+    ctx.lineTo(cx, cy - 12);
+    ctx.stroke();
+    // Golden bamboo birdcage dome
+    ctx.fillStyle = 'rgba(254, 243, 199, 0.35)';
+    ctx.strokeStyle = '#D97706';
+    ctx.lineWidth = 1.6;
+    ctx.beginPath();
+    ctx.arc(cx, cy, 11, Math.PI, 0);
+    ctx.lineTo(cx + 11, cy + 10);
+    ctx.lineTo(cx - 11, cy + 10);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    // Little chirping Murai bird + floating music note!
+    ctx.fillStyle = '#1E293B';
+    ctx.beginPath();
+    ctx.arc(cx, cy + 3, 3.8, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#F59E0B';
+    ctx.font = '700 10px sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText('♪', cx + 14, cy - 4 + Math.sin(nowSec * 5) * 4);
+  }
+
+  // 7. v7 Mamak Catering Van parked outside during Tempahan Kenduri!
+  if (state.catering) {
+    const vp = tileToIso(state.gridSize - 0.5, state.gridSize + 1.5);
+    const vx = vp.sx;
+    const vy = vp.sy + TILE_H / 2;
+    drawIsoBox(ctx, vx, vy - 12, 52, 24, 18, '#F8FAFC', '#15803D', '#166534', '#FACC15');
+    ctx.fillStyle = '#FACC15';
+    ctx.font = '700 7px "Fredoka", sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText('KATERING', vx, vy - 18);
+  }
+
+  // 8. v7 Pop-Up Pasar Malam Stall on Kaki Lima!
+  if (state.pasarMalam) {
+    const pp = tileToIso(Math.max(1, state.gridSize - 2), state.gridSize + 0.35);
+    const px = pp.sx;
+    const py = pp.sy + TILE_H / 2;
+    drawIsoBox(ctx, px, py + 2, 56, 26, 20, '#FEF3C7', '#DC2626', '#991B1B');
+    // Glowing Pasar Malam yellow canopy roof
+    drawDiamond(ctx, px, py - 42, 62, 30, '#F59E0B', '#FEF08A');
+    const pulse = Math.sin(nowSec * 9) * 2;
+    drawSpeechBubble(ctx, px, py - 68 + pulse, `🎪 TAP PASAR! ${state.pasarMalam.combo}×`);
+  }
+
   ctx.restore();
 }
 
@@ -3057,6 +3164,7 @@ export function hitTestCanvas(
   camera: CameraState
 ):
   | { kind: 'fusebox' }
+  | { kind: 'pasarmalam' }
   | { kind: 'fly'; id: string }
   | { kind: 'doublepark' }
   | { kind: 'peddler' }
@@ -3073,6 +3181,21 @@ export function hitTestCanvas(
     const p = worldToScreen(0, Math.min(2, state.gridSize - 1), width, height, camera, state.gridSize);
     if (Math.hypot(clientX - p.sx, clientY - (p.sy - 52 * camera.zoom)) < 36 * camera.zoom) {
       return { kind: 'fusebox' };
+    }
+  }
+
+  // 0a. Pop-Up Pasar Malam Stall tap!
+  if (state.pasarMalam) {
+    const p = worldToScreen(
+      Math.max(1, state.gridSize - 2),
+      state.gridSize + 0.35,
+      width,
+      height,
+      camera,
+      state.gridSize
+    );
+    if (Math.hypot(clientX - p.sx, clientY - (p.sy - 12 * camera.zoom)) < 44 * camera.zoom) {
+      return { kind: 'pasarmalam' };
     }
   }
 
