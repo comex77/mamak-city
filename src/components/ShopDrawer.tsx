@@ -68,8 +68,8 @@ export function ShopDrawer({
 
         <div className="build-controls">
           {buildMode.selectedDefId && (
-            <button className="btn btn-ghost btn-sm" onClick={onRotate} title="Rotate (R)">
-              <RotateCw size={14} /> Rotate
+            <button id="btn-rotate-build" className="btn btn-ghost btn-sm" onClick={onRotate} title="Rotate (R)">
+              <RotateCw size={14} /> Rotate ({(['SE', 'SW', 'NW', 'NE'] as const)[buildMode.rotation % 4]})
             </button>
           )}
           {buildMode.movingUid && (

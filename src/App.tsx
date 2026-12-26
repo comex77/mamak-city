@@ -814,8 +814,15 @@ export function App() {
     forceUi();
   };
 
+  const getActiveFurnitureList = () => {
+    const s = stateRef.current;
+    return s.activeFloor === 2 && s.floor2Unlocked
+      ? (s.furnitureFloor2 ?? (s.furnitureFloor2 = []))
+      : s.furniture;
+  };
+
   const handleStartMoveFurniture = (uid: string) => {
-    const f = stateRef.current.furniture.find((item) => item.uid === uid);
+    const f = getActiveFurnitureList().find((item) => item.uid === uid);
     if (!f) return;
     setSelected(null);
     setActiveModal('none');
@@ -830,9 +837,12 @@ export function App() {
   };
 
   const handleRotateFurniture = (uid: string) => {
-    const f = stateRef.current.furniture.find((item) => item.uid === uid);
+    const f = getActiveFurnitureList().find((item) => item.uid === uid);
     if (!f) return;
-    f.rot = ((f.rot + 1) % 4) as Direction;
+    f.rot = (((f.rot ?? 0) + 1) % 4) as Direction;
+    const dirs = ['SE', 'SW', 'NW', 'NE'] as const;
+    spawnFloatingText(stateRef.current, f.tx, f.ty, `🔄 ${dirs[f.rot]}`, '#FFE169', 0.9);
+    spawnParticles(stateRef.current, f.tx, f.ty, 'sparkle', 4);
     sound.playClick();
     saveGameState(stateRef.current);
     forceUi();
@@ -851,15 +861,20 @@ export function App() {
 
   const handleStoreFurniture = (uid: string) => {
     const state = stateRef.current;
-    const idx = state.furniture.findIndex((item) => item.uid === uid);
+    const list = getActiveFurnitureList();
+    const idx = list.findIndex((item) => item.uid === uid);
     if (idx === -1) return;
-    const item = state.furniture[idx];
+    const item = list[idx];
     const def = FURNITURE_MAP[item.defId];
-    if (isStove(item.defId) && state.furniture.filter((f) => isStove(f.defId)).length <= 1) {
+    if (
+      list === state.furniture &&
+      isStove(item.defId) &&
+      state.furniture.filter((f) => isStove(f.defId)).length <= 1
+    ) {
       showToast('Keep at least 1 cooking stove in your kitchen!');
       return;
     }
-    state.furniture.splice(idx, 1);
+    list.splice(idx, 1);
     if (!state.inventory) state.inventory = {};
     state.inventory[item.defId] = (state.inventory[item.defId] ?? 0) + 1;
     setSelected(null);
@@ -914,17 +929,22 @@ export function App() {
 
   const handleSellFurniture = (uid: string) => {
     const state = stateRef.current;
-    const idx = state.furniture.findIndex((item) => item.uid === uid);
+    const list = getActiveFurnitureList();
+    const idx = list.findIndex((item) => item.uid === uid);
     if (idx === -1) return;
-    const item = state.furniture[idx];
+    const item = list[idx];
     const def = FURNITURE_MAP[item.defId];
     // Prevent selling the very last stove so the shop never stalls
-    if (isStove(item.defId) && state.furniture.filter((f) => isStove(f.defId)).length <= 1) {
+    if (
+      list === state.furniture &&
+      isStove(item.defId) &&
+      state.furniture.filter((f) => isStove(f.defId)).length <= 1
+    ) {
       showToast('Keep at least 1 cooking stove in your kitchen!');
       return;
     }
     const refund = Math.round((def?.cost ?? 20) * 0.6);
-    state.furniture.splice(idx, 1);
+    list.splice(idx, 1);
     state.rm += refund;
     setSelected(null);
     sound.playCash();

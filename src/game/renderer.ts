@@ -1111,6 +1111,43 @@ function drawFurnitureItem(
   ctx.ellipse(sx, cy + 5, 26, 12, 0, 0, Math.PI * 2);
   ctx.fill();
 
+  // Golden facing direction arrow when selected or previewing placement
+  if (isSelected || alpha < 0.99) {
+    const dirs: Array<[number, number]> = [
+      [17, 9],   // 0: SE
+      [-17, 9],  // 1: SW
+      [-17, -9], // 2: NW
+      [17, -9],  // 3: NE
+    ];
+    const [dx, dy] = dirs[(item.rot ?? 0) % 4];
+    const ax = sx + dx;
+    const ay = cy + dy;
+    const angle = Math.atan2(dy, dx);
+    ctx.save();
+    ctx.translate(ax, ay);
+    ctx.rotate(angle);
+    ctx.fillStyle = '#FACC15';
+    ctx.strokeStyle = '#78350F';
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.moveTo(6, 0);
+    ctx.lineTo(-4, -4.5);
+    ctx.lineTo(-2, 0);
+    ctx.lineTo(-4, 4.5);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  const flipped = (item.rot ?? 0) % 2 === 1;
+  ctx.save();
+  if (flipped) {
+    ctx.translate(sx, 0);
+    ctx.scale(-1, 1);
+    ctx.translate(-sx, 0);
+  }
+
   switch (item.defId) {
     case 'wok_stove': {
       drawIsoBox(ctx, sx, sy + 4, 58, 29, 26, '#D8DEE6', '#9FAAB7', '#7F8B99');
@@ -1258,7 +1295,7 @@ function drawFurnitureItem(
       ctx.lineTo(sx + 8, cy - 7);
       ctx.stroke();
       drawIsoBox(ctx, sx, sy + 2, 24, 12, 4, '#E03E36', '#B92822', '#991B1B');
-      const backX = item.rot % 2 === 0 ? sx - 8 : sx + 8;
+      const backX = sx - 8;
       ctx.fillStyle = '#D6322B';
       drawRoundedRect(ctx, backX - 4, cy - 23, 8, 15, 3);
       ctx.fill();
@@ -1302,10 +1339,17 @@ function drawFurnitureItem(
       ctx.fillStyle = '#1E4638';
       drawRoundedRect(ctx, sx - 20, cy - 58, 40, 13, 4);
       ctx.fill();
+      ctx.save();
+      if (flipped) {
+        ctx.translate(sx, 0);
+        ctx.scale(-1, 1);
+        ctx.translate(-sx, 0);
+      }
       ctx.fillStyle = '#FFF4D6';
       ctx.font = '700 7.5px "Fredoka", sans-serif';
       ctx.textAlign = 'center';
       ctx.fillText('🚻 TANDAS', sx, cy - 49);
+      ctx.restore();
       if ((item.dirtLevel ?? 0) >= 25) {
         const wave = Math.sin(nowSec * 5) * 3;
         ctx.strokeStyle = '#82B366';
@@ -1452,6 +1496,11 @@ function drawFurnitureItem(
       ctx.strokeStyle = '#FFD166';
       ctx.lineWidth = 2;
       ctx.stroke();
+      if (flipped) {
+        ctx.translate(sx, 0);
+        ctx.scale(-1, 1);
+        ctx.translate(-sx, 0);
+      }
       ctx.fillStyle = '#FFF4C2';
       ctx.font = '700 10px "Fredoka", sans-serif';
       ctx.textAlign = 'center';
@@ -1605,10 +1654,17 @@ function drawFurnitureItem(
       ctx.beginPath();
       ctx.arc(sx + 10, cy - 14, 2.5, 0, Math.PI * 2);
       ctx.fill();
+      ctx.save();
+      if (flipped) {
+        ctx.translate(sx, 0);
+        ctx.scale(-1, 1);
+        ctx.translate(-sx, 0);
+      }
       ctx.fillStyle = '#FEF08A';
       ctx.font = '700 7px "Fredoka", sans-serif';
       ctx.textAlign = 'center';
       ctx.fillText('MILO', sx, cy - 23);
+      ctx.restore();
       break;
     }
 
@@ -1751,6 +1807,7 @@ function drawFurnitureItem(
       break;
     }
   }
+  ctx.restore();
 
   // Cooking progress bar + interactive "TAP!" badge
   if (isStove(item.defId) && item.cookingOrderId) {
