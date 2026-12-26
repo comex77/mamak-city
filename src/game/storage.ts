@@ -479,3 +479,105 @@ export function resetSavedGame(options?: {
   }
   return createInitialState(options);
 }
+
+const CLOUD_CODE_KEY = 'mamak_city_cloud_code';
+
+function utf8ToBase64(str: string): string {
+  const bytes = new TextEncoder().encode(str);
+  let bin = '';
+  for (let i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
+  return btoa(bin);
+}
+
+function base64ToUtf8(b64: string): string {
+  const bin = atob(b64);
+  const bytes = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+  return new TextDecoder().decode(bytes);
+}
+
+export function exportSaveCode(state: GameState): string {
+  saveGameState(state);
+  const raw = localStorage.getItem(SAVE_KEY) ?? JSON.stringify(state);
+  return `MC6-${utf8ToBase64(raw)}`;
+}
+
+export function importSaveCode(
+  input: string
+): { ok: true; state: GameState } | { ok: false; error: string } {
+  try {
+    const trimmed = input.trim();
+    if (!trimmed) return { ok: false, error: 'Please paste a save code first!' };
+    const jsonStr = trimmed.startsWith('MC6-')
+      ? base64ToUtf8(trimmed.slice(4))
+      : trimmed;
+    const parsed = JSON.parse(jsonStr) as Partial<GameState>;
+    if (!parsed || typeof parsed !== 'object' || typeof parsed.shopName !== 'string') {
+      return { ok: false, error: 'Invalid Mamak City save code!' };
+    }
+    parsed.lastSavedAt = Date.now();
+    localStorage.setItem(SAVE_KEY, JSON.stringify(parsed));
+    const loaded = loadGameState();
+    return { ok: true, state: loaded.state };
+  } catch {
+    return { ok: false, error: 'Could not read save code. Make sure you copied the full code!' };
+  }
+}
+
+export function getSavedCloudCode(): string | null {
+  try {
+    return localStorage.getItem(CLOUD_CODE_KEY);
+  } catch {
+    return null;
+  }
+}
+
+export async function uploadCloudSave(
+  state: GameState
+): Promise<{ ok: true; code: string } | { ok: false; error: string }> {
+  try {
+    const code = exportSaveCode(state);
+    const existingCode = getSavedCloudCode();
+    const res = await fetch('/api/cloud-save', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ code: existingCode, payload: code }),
+    });
+    const data = (await res.json()) as { ok?: boolean; code?: string; error?: string };
+    if (!res.ok || !data.ok || !data.code) {
+      return {
+        ok: false,
+        error:
+          data.error ??
+          'Cloud Code KV is not connected yet — use the Offline Save Code below (works anywhere)!',
+      };
+    }
+    localStorage.setItem(CLOUD_CODE_KEY, data.code);
+    return { ok: true, code: data.code };
+  } catch {
+    return {
+      ok: false,
+      error: 'Cloud Code requires Cloudflare KV — use the Offline Save Code below (works anywhere)!',
+    };
+  }
+}
+
+export async function downloadCloudSave(
+  shortCode: string
+): Promise<{ ok: true; state: GameState } | { ok: false; error: string }> {
+  try {
+    const clean = shortCode.trim().toUpperCase();
+    const res = await fetch(`/api/cloud-save/${encodeURIComponent(clean)}`);
+    const data = (await res.json()) as { ok?: boolean; payload?: string; error?: string };
+    if (!res.ok || !data.ok || !data.payload) {
+      return { ok: false, error: data.error ?? 'Cloud save code not found!' };
+    }
+    const restored = importSaveCode(data.payload);
+    if (restored.ok) {
+      localStorage.setItem(CLOUD_CODE_KEY, clean);
+    }
+    return restored;
+  } catch {
+    return { ok: false, error: 'Could not reach Cloud Save server.' };
+  }
+}

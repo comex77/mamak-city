@@ -62,7 +62,9 @@ import {
 } from './game/simulation';
 import {
   createStaffFromCandidate,
+  downloadCloudSave,
   hasSavedGame,
+  importSaveCode,
   loadGameState,
   makeUid,
   resetSavedGame,
@@ -964,6 +966,28 @@ export function App() {
     forceUi();
   };
 
+  const handleRestoreSave = async (
+    rawCode: string
+  ): Promise<{ ok: boolean; msg: string }> => {
+    const trimmed = rawCode.trim();
+    const isShortCloud = /^MAMAK-[A-Z0-9]{4,8}$/i.test(trimmed);
+    const res = isShortCloud ? await downloadCloudSave(trimmed) : importSaveCode(trimmed);
+    if (!res.ok) {
+      showToast(res.error);
+      return { ok: false, msg: res.error };
+    }
+    stateRef.current = res.state;
+    setHasSave(true);
+    setOfflineSummary(null);
+    setActiveModal('none');
+    setSelected(null);
+    setShowStartScreen(false);
+    sound.playLevelUp();
+    showToast(`📲 Restored "${res.state.shopName}" (Lv.${res.state.level})! Welcome back!`);
+    forceUi();
+    return { ok: true, msg: `✅ Restored "${res.state.shopName}"!` };
+  };
+
   const state = stateRef.current;
 
   return (
@@ -985,6 +1009,7 @@ export function App() {
           savedState={state}
           onContinue={handleContinueGame}
           onStartNew={handleStartNewGame}
+          onRestoreSave={handleRestoreSave}
         />
       ) : (
         <>
@@ -1373,6 +1398,7 @@ export function App() {
                 );
                 forceUi();
               }}
+              onRestoreSave={handleRestoreSave}
               onManualSave={() => {
                 saveGameState(state);
                 setHasSave(true);

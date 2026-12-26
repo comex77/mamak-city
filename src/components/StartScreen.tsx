@@ -7,6 +7,7 @@ interface StartScreenProps {
   savedState: GameState;
   onContinue: () => void;
   onStartNew: (shopName: string, preset: StarterPresetId) => void;
+  onRestoreSave: (codeInput: string) => Promise<{ ok: boolean; msg: string }>;
 }
 
 const NAME_SUGGESTIONS = [
@@ -55,8 +56,13 @@ export function StartScreen({
   savedState,
   onContinue,
   onStartNew,
+  onRestoreSave,
 }: StartScreenProps) {
   const [showNewSetup, setShowNewSetup] = useState(!hasSave);
+  const [showRestore, setShowRestore] = useState(false);
+  const [restoreCode, setRestoreCode] = useState('');
+  const [restoreMsg, setRestoreMsg] = useState<string | null>(null);
+  const [restoring, setRestoring] = useState(false);
   const [shopName, setShopName] = useState('Restoran Mamak City');
   const [selectedPreset, setSelectedPreset] = useState<StarterPresetId>('classic_kopitiam');
 
@@ -219,6 +225,68 @@ export function StartScreen({
               </button>
             </div>
           )}
+
+          {/* Cross-Device Save Code Restore */}
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+            <button
+              id="btn-toggle-restore"
+              type="button"
+              className="btn btn-ghost btn-sm"
+              style={{ alignSelf: 'center' }}
+              onClick={() => setShowRestore((v) => !v)}
+            >
+              {showRestore ? 'Hide Restore Code' : '📲 Load Save Code from Another Device'}
+            </button>
+            {showRestore && (
+              <div
+                style={{
+                  display: 'flex',
+                  flexDirection: 'column',
+                  gap: 6,
+                  padding: '10px 12px',
+                  borderRadius: 12,
+                  background: '#fef9ee',
+                  border: '2px solid #e5d2b3',
+                }}
+              >
+                <div style={{ display: 'flex', gap: 6 }}>
+                  <input
+                    id="input-start-restore"
+                    type="text"
+                    value={restoreCode}
+                    onChange={(e) => setRestoreCode(e.target.value)}
+                    placeholder="Paste MAMAK-XXXXXX or MC6-... save code"
+                    style={{
+                      flex: 1,
+                      padding: '8px 10px',
+                      borderRadius: 9,
+                      border: '2px solid #ccb596',
+                      fontSize: 12.5,
+                      fontWeight: 700,
+                      fontFamily: 'inherit',
+                    }}
+                  />
+                  <button
+                    id="btn-start-restore-submit"
+                    type="button"
+                    className="btn btn-warm btn-sm"
+                    disabled={restoring || !restoreCode.trim()}
+                    onClick={async () => {
+                      setRestoring(true);
+                      const res = await onRestoreSave(restoreCode);
+                      setRestoring(false);
+                      setRestoreMsg(res.msg);
+                    }}
+                  >
+                    {restoring ? 'Loading...' : 'Restore'}
+                  </button>
+                </div>
+                {restoreMsg && (
+                  <div style={{ fontSize: 12, fontWeight: 700, color: '#9e5a10' }}>{restoreMsg}</div>
+                )}
+              </div>
+            )}
+          </div>
 
           {/* Compact How-to-Play Strip */}
           <div className="start-tips-strip">

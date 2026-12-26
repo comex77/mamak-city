@@ -1,6 +1,7 @@
-import { Home, RotateCcw, Save, X } from 'lucide-react';
+import { Cloud, Copy, Home, RotateCcw, Save, Upload, X } from 'lucide-react';
 import { useState } from 'react';
 import { BRANCHES, FESTIVALS } from '../game/data';
+import { exportSaveCode, getSavedCloudCode, uploadCloudSave } from '../game/storage';
 import type { BranchId, FestivalId, GameState, LanguageId } from '../game/types';
 
 interface SettingsModalProps {
@@ -10,6 +11,7 @@ interface SettingsModalProps {
   onSelectFestival: (festivalId: FestivalId) => void;
   onSelectBranch: (branchId: BranchId) => void;
   onSelectLanguage: (lang: LanguageId) => void;
+  onRestoreSave: (codeInput: string) => Promise<{ ok: boolean; msg: string }>;
   onManualSave: () => void;
   onOpenStartScreen: () => void;
   onResetGame: () => void;
@@ -22,12 +24,46 @@ export function SettingsModal({
   onSelectFestival,
   onSelectBranch,
   onSelectLanguage,
+  onRestoreSave,
   onManualSave,
   onOpenStartScreen,
   onResetGame,
 }: SettingsModalProps) {
   const [nameInput, setNameInput] = useState(state.shopName);
   const [confirmReset, setConfirmReset] = useState(false);
+  const [cloudCode, setCloudCode] = useState<string | null>(() => getSavedCloudCode());
+  const [restoreInput, setRestoreInput] = useState('');
+  const [transferMsg, setTransferMsg] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  const handleCopyOfflineCode = () => {
+    const code = exportSaveCode(state);
+    navigator.clipboard?.writeText(code).catch(() => {});
+    setTransferMsg('📋 Offline Save Code (MC6-...) copied! Send it to your other phone/laptop & paste to restore.');
+  };
+
+  const handleCloudUpload = async () => {
+    setBusy(true);
+    setTransferMsg('☁️ Uploading to Cloudflare KV...');
+    const res = await uploadCloudSave(state);
+    setBusy(false);
+    if (res.ok) {
+      setCloudCode(res.code);
+      navigator.clipboard?.writeText(res.code).catch(() => {});
+      setTransferMsg(`☁️ Saved! Your 6-letter Cloud Code is ${res.code} (copied to clipboard!)`);
+    } else {
+      setTransferMsg(res.error);
+    }
+  };
+
+  const handleLoadCode = async () => {
+    if (!restoreInput.trim()) return;
+    setBusy(true);
+    const res = await onRestoreSave(restoreInput);
+    setBusy(false);
+    setTransferMsg(res.msg);
+    if (res.ok) setRestoreInput('');
+  };
 
   return (
     <div className="modal-backdrop" onClick={onClose}>
@@ -159,6 +195,65 @@ export function SettingsModal({
                 Update
               </button>
             </div>
+          </div>
+
+          <div className="item-card" id="settings-transfer-card">
+            <div className="item-name">📲 Transfer Save to Another Phone / Laptop</div>
+            <div style={{ fontSize: 12, color: '#6c5343' }}>
+              Copy your <strong>Offline Save Code (MC6-...)</strong> or save a short{' '}
+              <strong>6-letter Cloud Code</strong> {cloudCode ? `(Yours: ${cloudCode})` : ''}.
+            </div>
+            <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+              <button
+                id="btn-copy-save-code"
+                className="btn btn-primary btn-sm"
+                style={{ flex: 1 }}
+                disabled={busy}
+                onClick={handleCopyOfflineCode}
+              >
+                <Copy size={13} /> Copy Save Code
+              </button>
+              <button
+                id="btn-cloud-save"
+                className="btn btn-warm btn-sm"
+                style={{ flex: 1 }}
+                disabled={busy}
+                onClick={handleCloudUpload}
+              >
+                <Cloud size={13} /> {cloudCode ? `Sync ${cloudCode}` : '6-Letter Cloud Code'}
+              </button>
+            </div>
+            <div style={{ display: 'flex', gap: 6, marginTop: 4 }}>
+              <input
+                id="input-restore-code"
+                type="text"
+                value={restoreInput}
+                onChange={(e) => setRestoreInput(e.target.value)}
+                placeholder="Paste MAMAK-XXXXXX or MC6-... code"
+                style={{
+                  flex: 1,
+                  padding: '7px 10px',
+                  borderRadius: 9,
+                  border: '2px solid #ccb596',
+                  fontSize: 12,
+                  fontWeight: 700,
+                  fontFamily: 'inherit',
+                }}
+              />
+              <button
+                id="btn-restore-code"
+                className="btn btn-ghost btn-sm"
+                disabled={busy || !restoreInput.trim()}
+                onClick={handleLoadCode}
+              >
+                <Upload size={13} /> Load
+              </button>
+            </div>
+            {transferMsg && (
+              <div style={{ fontSize: 11.5, fontWeight: 700, color: '#1f6f5f', marginTop: 2 }}>
+                {transferMsg}
+              </div>
+            )}
           </div>
 
           <div className="item-card">
