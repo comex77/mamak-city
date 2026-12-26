@@ -1105,6 +1105,12 @@ function drawFurnitureItem(
 
   const cy = sy + TILE_H / 2;
 
+  // Soft 2.5D ambient ground contact shadow
+  ctx.fillStyle = 'rgba(28, 16, 8, 0.15)';
+  ctx.beginPath();
+  ctx.ellipse(sx, cy + 5, 26, 12, 0, 0, Math.PI * 2);
+  ctx.fill();
+
   switch (item.defId) {
     case 'wok_stove': {
       drawIsoBox(ctx, sx, sy + 4, 58, 29, 26, '#D8DEE6', '#9FAAB7', '#7F8B99');
@@ -1802,6 +1808,27 @@ function drawFurnitureItem(
     ctx.font = '700 8px "Plus Jakarta Sans", sans-serif';
     ctx.textAlign = 'center';
     ctx.fillText(`🧮 KIRA +${item.billAmount ?? 5}`, sx, py + 2.5);
+  }
+
+  // Rising animated steam wisps over cooking stoves & Teh Tarik stations
+  if (
+    item.defId === 'teh_station' ||
+    ((item.defId === 'wok_stove' ||
+      item.defId === 'roti_griddle' ||
+      item.defId === 'satay_grill' ||
+      item.defId === 'tandoori_oven') &&
+      Boolean(item.cookingOrderId))
+  ) {
+    for (let s = 0; s < 3; s++) {
+      const phase = (nowSec * 0.75 + s * 0.33 + (item.tx + item.ty) * 0.17) % 1;
+      const puffX = sx + Math.sin(nowSec * 2.4 + s * 2.1) * 5;
+      const puffY = cy - 28 - phase * 22;
+      const puffR = 3 + phase * 4.5;
+      ctx.fillStyle = `rgba(255, 250, 240, ${(1 - phase) * 0.36})`;
+      ctx.beginPath();
+      ctx.arc(puffX, puffY, puffR, 0, Math.PI * 2);
+      ctx.fill();
+    }
   }
 
   ctx.restore();
@@ -2576,7 +2603,7 @@ export function renderGameCanvas(
 
   ctx.restore();
 
-  // 13. Subtle Night Vignette OR TNB Blackout Dim Overlay
+  // 13. Cozy Ambient Lighting, Warm Lantern Center Glow & Vignette
   if (isBlackout) {
     ctx.save();
     ctx.fillStyle = 'rgba(5, 8, 22, 0.44)';
@@ -2584,8 +2611,35 @@ export function renderGameCanvas(
     ctx.restore();
   } else if (day.isNight) {
     ctx.save();
-    ctx.fillStyle =
-      day.phase === 'supper' ? 'rgba(10, 18, 42, 0.14)' : 'rgba(20, 24, 52, 0.08)';
+    const nightGrad = ctx.createRadialGradient(
+      width * 0.5,
+      height * 0.48,
+      Math.min(width, height) * 0.12,
+      width * 0.5,
+      height * 0.5,
+      Math.max(width, height) * 0.72
+    );
+    nightGrad.addColorStop(0, 'rgba(255, 200, 110, 0.07)');
+    nightGrad.addColorStop(
+      1,
+      day.phase === 'supper' ? 'rgba(8, 14, 36, 0.34)' : 'rgba(14, 18, 44, 0.24)'
+    );
+    ctx.fillStyle = nightGrad;
+    ctx.fillRect(0, 0, width, height);
+    ctx.restore();
+  } else {
+    ctx.save();
+    const dayGrad = ctx.createRadialGradient(
+      width * 0.5,
+      height * 0.46,
+      Math.min(width, height) * 0.24,
+      width * 0.5,
+      height * 0.5,
+      Math.max(width, height) * 0.78
+    );
+    dayGrad.addColorStop(0, 'rgba(255, 248, 220, 0.04)');
+    dayGrad.addColorStop(1, 'rgba(24, 14, 6, 0.15)');
+    ctx.fillStyle = dayGrad;
     ctx.fillRect(0, 0, width, height);
     ctx.restore();
   }

@@ -1,16 +1,20 @@
 import {
   Camera,
   Coffee,
+  Eye,
+  EyeOff,
   FastForward,
   Music,
   Pause,
   Play,
   Settings,
+  SlidersHorizontal,
   Sparkles,
   Star,
   Volume2,
   VolumeX,
 } from 'lucide-react';
+import { useState } from 'react';
 import { BRANCH_MAP, FESTIVAL_MAP } from '../game/data';
 import { tr } from '../game/i18n';
 import { getDayPhaseInfo } from '../game/simulation';
@@ -20,6 +24,8 @@ interface TopHudProps {
   state: GameState;
   isPaused: boolean;
   isRenovating: boolean;
+  cleanView: boolean;
+  onToggleCleanView: () => void;
   onTogglePause: () => void;
   onActivateFever: () => void;
   onFixBlackout: () => void;
@@ -42,6 +48,8 @@ export function TopHud({
   state,
   isPaused,
   isRenovating,
+  cleanView,
+  onToggleCleanView,
   onTogglePause,
   onActivateFever,
   onFixBlackout,
@@ -59,6 +67,24 @@ export function TopHud({
   onToggleSpeed,
   onOpenSettings,
 }: TopHudProps) {
+  const [toolsOpen, setToolsOpen] = useState(false);
+
+  if (cleanView) {
+    return (
+      <div className="clean-view-bar">
+        <button
+          id="btn-exit-clean-view"
+          className="icon-btn clean-view-exit"
+          onClick={onToggleCleanView}
+          title="Show HUD"
+        >
+          <Eye size={16} />
+          <span>Show HUD</span>
+        </button>
+      </div>
+    );
+  }
+
   const xpPct = Math.min(100, Math.round((state.xp / Math.max(1, state.xpToNext)) * 100));
   const feverReady = state.feverMeter >= 100 && state.feverTimer <= 0;
   const feverActive = state.feverTimer > 0;
@@ -246,24 +272,13 @@ export function TopHud({
 
           <button
             id="btn-roda-spin"
-            className={`icon-btn ${spinAvailable ? 'active-toggle' : ''}`}
+            className={`icon-btn ${spinAvailable ? 'active-toggle pulse-ring' : ''}`}
             onClick={onOpenRoda}
             title="Daily Roda Mamak Lucky Spin & 7-Day Streak!"
           >
             <span>🎡</span>
             <span className="hide-sm">{tr(lang, 'spin_btn')}</span>
           </button>
-
-          {state.floor2Unlocked && (
-            <button
-              id="btn-floor-switch"
-              className={`icon-btn ${state.activeFloor === 2 ? 'active-toggle' : ''}`}
-              onClick={onToggleFloor}
-              title="Switch between 1F Ground Floor & 2F Aircond Rooftop VIP Deck"
-            >
-              <span>🏢 {state.activeFloor === 2 ? '2F' : '1F'}</span>
-            </button>
-          )}
 
           <button
             id="btn-pause-shop"
@@ -280,63 +295,101 @@ export function TopHud({
           </button>
 
           <button
-            id="btn-speed"
-            className={`icon-btn ${state.gameSpeed === 2 ? 'active-toggle' : ''}`}
-            onClick={onToggleSpeed}
-            title="Toggle Simulation Speed (1× / 2×)"
+            id="btn-hud-more"
+            className={`icon-btn mobile-only-btn ${toolsOpen ? 'active-toggle' : ''}`}
+            onClick={() => setToolsOpen((v) => !v)}
+            title="More Controls (Speed, Sound, Photo, 1F/2F, Settings)"
+            aria-label="More Controls"
           >
-            <FastForward size={15} />
-            <span>{state.gameSpeed}×</span>
+            <SlidersHorizontal size={15} />
           </button>
 
-          <button
-            id="btn-ambience"
-            className={`icon-btn ${state.ambienceOn && !state.muted ? 'active-toggle' : ''}`}
-            onClick={onToggleAmbience}
-            title={
-              state.ambienceOn
-                ? 'Turn Off Mamak Shop Ambience (Wok Sizzle & Chatter)'
-                : 'Play Authentic Mamak Shop Sound (Wok Sizzle, Cup Clinks & Chatter)'
-            }
-          >
-            <Coffee size={15} />
-          </button>
+          <div className={`hud-secondary-tools ${toolsOpen ? 'open' : ''}`}>
+            {state.floor2Unlocked && (
+              <button
+                id="btn-floor-switch"
+                className={`icon-btn ${state.activeFloor === 2 ? 'active-toggle' : ''}`}
+                onClick={onToggleFloor}
+                title="Switch between 1F Ground Floor & 2F Aircond Rooftop VIP Deck"
+              >
+                <span>🏢 {state.activeFloor === 2 ? '2F' : '1F'}</span>
+              </button>
+            )}
 
-          <button
-            id="btn-music"
-            className={`icon-btn ${state.musicOn && !state.muted ? 'active-toggle' : ''}`}
-            onClick={onToggleMusic}
-            title={state.musicOn ? 'Turn Off Kopitiam Lo-Fi Music' : 'Play Cozy Kopitiam Lo-Fi Music'}
-          >
-            <Music size={15} />
-          </button>
+            <button
+              id="btn-speed"
+              className={`icon-btn ${state.gameSpeed === 2 ? 'active-toggle' : ''}`}
+              onClick={onToggleSpeed}
+              title="Toggle Simulation Speed (1× / 2×)"
+            >
+              <FastForward size={15} />
+              <span>{state.gameSpeed}×</span>
+            </button>
 
-          <button
-            id="btn-photo"
-            className="icon-btn"
-            onClick={onOpenPhoto}
-            title="Mamak Polaroid Photo Mode & Customer Reviews"
-          >
-            <Camera size={15} />
-          </button>
+            <button
+              id="btn-ambience"
+              className={`icon-btn ${state.ambienceOn && !state.muted ? 'active-toggle' : ''}`}
+              onClick={onToggleAmbience}
+              title={
+                state.ambienceOn
+                  ? 'Turn Off Mamak Shop Ambience (Wok Sizzle & Chatter)'
+                  : 'Play Authentic Mamak Shop Sound (Wok Sizzle, Cup Clinks & Chatter)'
+              }
+            >
+              <Coffee size={15} />
+            </button>
 
-          <button
-            id="btn-mute"
-            className="icon-btn"
-            onClick={onToggleMute}
-            title={state.muted ? 'Unmute Sound' : 'Mute Sound'}
-          >
-            {state.muted ? <VolumeX size={16} /> : <Volume2 size={16} />}
-          </button>
+            <button
+              id="btn-music"
+              className={`icon-btn ${state.musicOn && !state.muted ? 'active-toggle' : ''}`}
+              onClick={onToggleMusic}
+              title={state.musicOn ? 'Turn Off Kopitiam Lo-Fi Music' : 'Play Cozy Kopitiam Lo-Fi Music'}
+            >
+              <Music size={15} />
+            </button>
 
-          <button
-            id="btn-settings"
-            className="icon-btn"
-            onClick={onOpenSettings}
-            title="Settings, Festivals, Branches & Save"
-          >
-            <Settings size={16} />
-          </button>
+            <button
+              id="btn-photo"
+              className="icon-btn"
+              onClick={onOpenPhoto}
+              title="Mamak Polaroid Photo Mode & Customer Reviews"
+            >
+              <Camera size={15} />
+            </button>
+
+            <button
+              id="btn-clean-view"
+              className="icon-btn"
+              onClick={() => {
+                setToolsOpen(false);
+                onToggleCleanView();
+              }}
+              title="Clean View — hide HUD to admire your shop"
+            >
+              <EyeOff size={15} />
+            </button>
+
+            <button
+              id="btn-mute"
+              className="icon-btn"
+              onClick={onToggleMute}
+              title={state.muted ? 'Unmute Sound' : 'Mute Sound'}
+            >
+              {state.muted ? <VolumeX size={16} /> : <Volume2 size={16} />}
+            </button>
+
+            <button
+              id="btn-settings"
+              className="icon-btn"
+              onClick={() => {
+                setToolsOpen(false);
+                onOpenSettings();
+              }}
+              title="Settings, Festivals, Branches & Save"
+            >
+              <Settings size={16} />
+            </button>
+          </div>
         </div>
       </header>
 
@@ -445,17 +498,16 @@ export function TopHud({
         </div>
       ) : state.pasarMalam ? (
         <div
-          className="event-banner"
+          className="event-banner has-progress"
           id="pasar-malam-banner"
-          style={{ borderColor: '#f59e0b', background: 'rgba(124, 45, 18, 0.96)' }}
+          style={{ borderColor: '#f59e0b', background: 'rgba(124, 45, 18, 0.92)' }}
         >
           <span className="event-banner-emoji">🎪</span>
           <div className="event-banner-text">
             <strong>
-              POP-UP PASAR MALAM RUSH! ({state.pasarMalam.combo}× Combo · RM{' '}
-              {state.pasarMalam.earnedRm})
+              PASAR MALAM RUSH! ({state.pasarMalam.combo}× · RM {state.pasarMalam.earnedRm})
             </strong>
-            <span>Tap the sidewalk stall or SERVE! to sling Air Balang, Satay &amp; Murtabak!</span>
+            <span>Tap stall or SERVE! to sling Air Balang, Satay &amp; Murtabak!</span>
           </div>
           <button
             id="btn-serve-pasar-malam"
@@ -464,69 +516,116 @@ export function TopHud({
           >
             🎪 SERVE! ({Math.ceil(state.pasarMalam.remaining)}s)
           </button>
+          <div className="event-progress">
+            <div
+              className="event-progress-fill"
+              style={{
+                width: `${Math.max(0, Math.min(100, (state.pasarMalam.remaining / 32) * 100))}%`,
+                background: '#fbbf24',
+              }}
+            />
+          </div>
         </div>
       ) : state.catering ? (
         <div
-          className="event-banner"
+          className="event-banner has-progress"
           id="catering-banner"
-          style={{ borderColor: '#38bdf8', background: 'rgba(12, 74, 110, 0.96)' }}
+          style={{ borderColor: '#38bdf8', background: 'rgba(12, 74, 110, 0.92)' }}
         >
           <span className="event-banner-emoji">{state.catering.emoji}</span>
           <div className="event-banner-text">
             <strong>
-              TEMPAHAN KATERING: {state.catering.client} ({state.catering.served}/
-              {state.catering.target} · +RM {state.catering.rewardRm})
+              KATERING: {state.catering.client} ({state.catering.served}/{state.catering.target} · +RM{' '}
+              {state.catering.rewardRm})
             </strong>
-            <span>Mamak Catering Van parked outside! Serve dishes fast before time runs out!</span>
+            <span>Mamak Catering Van outside! Serve dishes fast before time runs out!</span>
           </div>
           <span className="event-timer">{Math.ceil(state.catering.remaining)}s</span>
+          <div className="event-progress">
+            <div
+              className="event-progress-fill"
+              style={{
+                width: `${Math.max(0, Math.min(100, (state.catering.remaining / Math.max(1, state.catering.duration)) * 100))}%`,
+                background: '#38bdf8',
+              }}
+            />
+          </div>
         </div>
       ) : state.rivalBattle ? (
         <div
-          className="event-banner"
+          className="event-banner has-progress"
           id="rival-battle-banner"
-          style={{ borderColor: '#facc15', background: 'rgba(88, 28, 135, 0.96)' }}
+          style={{ borderColor: '#facc15', background: 'rgba(88, 28, 135, 0.92)' }}
         >
           <span className="event-banner-emoji">⚔️</span>
           <div className="event-banner-text">
             <strong>
-              PERANG MAMAK vs {state.rivalBattle.rivalName}! (YOU {state.rivalBattle.playerServed} vs{' '}
+              PERANG MAMAK vs {state.rivalBattle.rivalName}! ({state.rivalBattle.playerServed} vs{' '}
               {state.rivalBattle.rivalServed} / {state.rivalBattle.target})
             </strong>
-            <span>Out-serve them first to win +RM 450, +2.5★ Pop &amp; Piala Perang Mamak!</span>
+            <span>Out-serve them first to win +RM 450 &amp; Piala Perang Mamak!</span>
           </div>
           <span className="event-timer">{Math.ceil(state.rivalBattle.remaining)}s</span>
+          <div className="event-progress">
+            <div
+              className="event-progress-fill"
+              style={{
+                width: `${Math.max(0, Math.min(100, (state.rivalBattle.remaining / 75) * 100))}%`,
+                background: '#facc15',
+              }}
+            />
+          </div>
         </div>
       ) : state.convoy ? (
         <div
-          className="event-banner"
+          className="event-banner has-progress"
           id="convoy-banner"
-          style={{ borderColor: '#38bdf8', background: 'rgba(15, 23, 42, 0.95)' }}
+          style={{ borderColor: '#38bdf8', background: 'rgba(15, 23, 42, 0.92)' }}
         >
           <span className="event-banner-emoji">🏍️</span>
           <div className="event-banner-text">
-            <strong>Geng Konvoi Motor Supper Rush! ({state.convoy.served}/{state.convoy.target} Dishes)</strong>
-            <span>Serve {state.convoy.target} dishes before time runs out for +RM {state.convoy.rewardRm} Bonus!</span>
+            <strong>
+              Konvoi Motor Supper! ({state.convoy.served}/{state.convoy.target} Dishes)
+            </strong>
+            <span>Serve {state.convoy.target} dishes in time for +RM {state.convoy.rewardRm}!</span>
           </div>
           <span className="event-timer">{Math.ceil(state.convoy.remaining)}s</span>
+          <div className="event-progress">
+            <div
+              className="event-progress-fill"
+              style={{
+                width: `${Math.max(0, Math.min(100, (state.convoy.remaining / 50) * 100))}%`,
+                background: '#38bdf8',
+              }}
+            />
+          </div>
         </div>
       ) : inspWarning && state.inspector ? (
         <div
-          className="event-banner"
+          className="event-banner has-progress"
           id="dbkl-warning-banner"
-          style={{ borderColor: '#ef4444', background: 'rgba(127, 29, 29, 0.95)' }}
+          style={{ borderColor: '#ef4444', background: 'rgba(127, 29, 29, 0.92)' }}
         >
           <span className="event-banner-emoji">🚨</span>
           <div className="event-banner-text">
-            <strong>DBKL Hygiene Spot Check Incoming!</strong>
-            <span>Tap dirty tables &amp; Tandas fast! Keep ≥85% for GRED A (+15% Tips &amp; RM 60)!</span>
+            <strong>DBKL Hygiene Spot Check!</strong>
+            <span>Tap dirty tables &amp; Tandas fast! Keep ≥85% for GRED A!</span>
           </div>
           <span className="event-timer">{Math.ceil(state.inspector.countdown)}s</span>
+          <div className="event-progress">
+            <div
+              className="event-progress-fill"
+              style={{
+                width: `${Math.max(0, Math.min(100, (state.inspector.countdown / 18) * 100))}%`,
+                background: '#f87171',
+              }}
+            />
+          </div>
         </div>
       ) : (
         state.activeEvent && (
           <div
-            className="event-banner"
+            className="event-banner has-progress"
             id="active-event-banner"
             style={{ borderColor: state.activeEvent.accentColor }}
           >
@@ -536,6 +635,15 @@ export function TopHud({
               <span>{state.activeEvent.subtitle}</span>
             </div>
             <span className="event-timer">{Math.ceil(state.activeEvent.remaining)}s</span>
+            <div className="event-progress">
+              <div
+                className="event-progress-fill"
+                style={{
+                  width: `${Math.max(0, Math.min(100, (state.activeEvent.remaining / Math.max(1, state.activeEvent.duration)) * 100))}%`,
+                  background: state.activeEvent.accentColor,
+                }}
+              />
+            </div>
           </div>
         )
       )}

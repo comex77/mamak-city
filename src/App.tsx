@@ -109,6 +109,9 @@ export function App() {
   const isPausedRef = useRef<boolean>(isPaused);
   isPausedRef.current = isPaused;
 
+  const [cleanView, setCleanView] = useState<boolean>(false);
+  const [hintDismissed, setHintDismissed] = useState<boolean>(false);
+
   const [activeModal, setActiveModal] = useState<ActiveModal>('none');
   const [showTehTarikGame, setShowTehTarikGame] = useState<boolean>(false);
   const [showRotiGame, setShowRotiGame] = useState<boolean>(false);
@@ -1024,6 +1027,13 @@ export function App() {
             state={state}
             isPaused={isPaused}
             isRenovating={buildMode.active}
+            cleanView={cleanView}
+            onToggleCleanView={() => {
+              sound.playClick();
+              setCleanView((v) => !v);
+              setSelected(null);
+              setActiveModal('none');
+            }}
             onTogglePause={() => {
               sound.playClick();
               setIsPaused((prev) => {
@@ -1140,7 +1150,7 @@ export function App() {
           />
 
           {/* Floating Tapau Delivery Rider Ticket */}
-          {state.tapauOrder && !buildMode.active && activeModal === 'none' && (
+          {!cleanView && state.tapauOrder && !buildMode.active && activeModal === 'none' && (
             <TapauWidget
               order={state.tapauOrder}
               streak={state.tapauStreak}
@@ -1155,8 +1165,35 @@ export function App() {
             />
           )}
 
+          {/* First-time player contextual onboarding hint (for new visitors) */}
+          {!cleanView &&
+            !hintDismissed &&
+            state.stats.dishes_served < 8 &&
+            !buildMode.active &&
+            activeModal === 'none' && (
+              <div className="onboarding-hint" id="onboarding-hint" role="note">
+                <span className="onboarding-hand">👆</span>
+                <span className="onboarding-text">
+                  {state.furniture.some((f) => isTable(f.defId) && f.billReady)
+                    ? 'Tap the table with "Kira!" for instant bonus tips!'
+                    : state.furniture.some((f) => isStove(f.defId) && f.cookingOrderId)
+                      ? 'Tap the sizzling stove for a Wok Hei speed boost!'
+                      : state.furniture.some((f) => isTable(f.defId) && f.dirty)
+                        ? 'Tap the dirty table to wipe it & keep Gred A!'
+                        : 'Drag to pan · Pinch to zoom · Tap sizzling stoves & Kira! bills'}
+                </span>
+                <button
+                  className="onboarding-close"
+                  onClick={() => setHintDismissed(true)}
+                  aria-label="Dismiss tip"
+                >
+                  ✕
+                </button>
+              </div>
+            )}
+
           {/* Helpful interactive tip pill */}
-          {!buildMode.active && (
+          {!cleanView && !buildMode.active && state.stats.dishes_served >= 8 && (
             <div className="quick-tip-pill">
               🔥 <strong>Tap stoves</strong> for Wok Hei · 🧮 <strong>Tap Kira!</strong> for speed tips · ☕{' '}
               <strong>Shop Ambience</strong> in top bar!
@@ -1164,20 +1201,22 @@ export function App() {
           )}
 
           {/* Camera zoom & re-center */}
-          <div className="camera-controls">
-            <button className="icon-btn" onClick={() => adjustZoom(0.14)} title="Zoom In" aria-label="Zoom In">
-              <Plus size={17} />
-            </button>
-            <button className="icon-btn" onClick={() => adjustZoom(-0.14)} title="Zoom Out" aria-label="Zoom Out">
-              <Minus size={17} />
-            </button>
-            <button className="icon-btn" onClick={resetCamera} title="Center View" aria-label="Center View">
-              <Compass size={17} />
-            </button>
-          </div>
+          {!cleanView && (
+            <div className="camera-controls">
+              <button className="icon-btn" onClick={() => adjustZoom(0.14)} title="Zoom In" aria-label="Zoom In">
+                <Plus size={17} />
+              </button>
+              <button className="icon-btn" onClick={() => adjustZoom(-0.14)} title="Zoom Out" aria-label="Zoom Out">
+                <Minus size={17} />
+              </button>
+              <button className="icon-btn" onClick={resetCamera} title="Center View" aria-label="Center View">
+                <Compass size={17} />
+              </button>
+            </div>
+          )}
 
           {/* Contextual inspector popover */}
-          {!buildMode.active && activeModal === 'none' && (
+          {!cleanView && !buildMode.active && activeModal === 'none' && (
             <EntityPopover
               state={state}
               selected={selected}
@@ -1297,7 +1336,7 @@ export function App() {
                 forceUi();
               }}
             />
-          ) : (
+          ) : !cleanView ? (
             <BottomDock
               state={state}
               activeModal={activeModal}
@@ -1314,7 +1353,7 @@ export function App() {
                 setBuildMode((b) => ({ ...b, active: !b.active, selectedDefId: null, movingUid: null }));
               }}
             />
-          )}
+          ) : null}
 
           {/* Modals */}
           {activeModal === 'menu' && (
