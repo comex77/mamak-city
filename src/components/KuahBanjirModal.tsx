@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { sound } from '../game/audio';
 import { KUAH_CURRIES } from '../game/data';
 
@@ -17,6 +17,13 @@ export function KuahBanjirModal({
 }: KuahBanjirModalProps) {
   const [picked, setPicked] = useState<string[]>([]);
   const [done, setDone] = useState(false);
+  const timerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (timerRef.current !== null) window.clearTimeout(timerRef.current);
+    };
+  }, []);
 
   const handlePick = (id: string) => {
     if (done || picked.includes(id)) return;
@@ -26,12 +33,12 @@ export function KuahBanjirModal({
     if (next.length >= 3) {
       setDone(true);
       const matched = next.filter((c) => targetCurries.includes(c)).length;
-      setTimeout(() => onComplete(matched), 550);
+      timerRef.current = window.setTimeout(() => onComplete(matched), 550);
     }
   };
 
   return (
-    <div className="modal-backdrop" onClick={onClose}>
+    <div className="modal-backdrop" onClick={() => !done && onClose()}>
       <div
         className="modal-panel"
         id="modal-kuah-banjir"

@@ -1017,9 +1017,13 @@ export function App() {
   };
 
   const handleContinueGame = () => {
+    const s = stateRef.current;
+    sound.muted = s.muted;
     sound.playOrderPop();
+    sound.setAmbienceEnabled(s.ambienceOn && !s.muted);
+    sound.setMusicEnabled(s.musicOn && !s.muted);
     setShowStartScreen(false);
-    showToast(`Selamat kembali ke ${stateRef.current.shopName}! 🧋`);
+    showToast(`Selamat kembali ke ${s.shopName}! 🧋`);
     forceUi();
   };
 

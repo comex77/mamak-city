@@ -10,6 +10,13 @@ export function TehTarikModal({ onComplete }: TehTarikModalProps) {
   const posRef = useRef(10);
   const dirRef = useRef(1);
   const lockedRef = useRef(false);
+  const timerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (timerRef.current !== null) window.clearTimeout(timerRef.current);
+    };
+  }, []);
 
   useEffect(() => {
     let raf = 0;
@@ -42,7 +49,7 @@ export function TehTarikModal({ onComplete }: TehTarikModalProps) {
     const quality: 'perfect' | 'good' | 'normal' =
       dist <= 8 ? 'perfect' : dist <= 22 ? 'good' : 'normal';
     setResult(quality);
-    window.setTimeout(() => onComplete(quality), 650);
+    timerRef.current = window.setTimeout(() => onComplete(quality), 650);
   };
 
   useEffect(() => {

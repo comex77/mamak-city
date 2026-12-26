@@ -17,7 +17,7 @@ import {
 import { useState } from 'react';
 import { BRANCH_MAP, FESTIVAL_MAP } from '../game/data';
 import { tr } from '../game/i18n';
-import { getDayPhaseInfo } from '../game/simulation';
+import { getDayPhaseInfo, getLocalDateKey } from '../game/simulation';
 import type { GameState } from '../game/types';
 
 interface TopHudProps {
@@ -97,7 +97,7 @@ export function TopHud({
       : null;
   const branch =
     state.activeBranch && state.activeBranch !== 'kl' ? BRANCH_MAP[state.activeBranch] : null;
-  const today = new Date().toISOString().slice(0, 10);
+  const today = getLocalDateKey();
   const spinAvailable = state.lastSpinDate !== today;
   const lang = state.language;
 

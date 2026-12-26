@@ -1,7 +1,8 @@
 import { X } from 'lucide-react';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { sound } from '../game/audio';
 import { RODA_PRIZES } from '../game/data';
+import { getLocalDateKey } from '../game/simulation';
 import type { GameState } from '../game/types';
 
 interface RodaMamakModalProps {
@@ -11,11 +12,18 @@ interface RodaMamakModalProps {
 }
 
 export function RodaMamakModal({ state, onClaimPrize, onClose }: RodaMamakModalProps) {
-  const today = new Date().toISOString().slice(0, 10);
+  const today = getLocalDateKey();
   const alreadySpunToday = state.lastSpinDate === today;
   const [spinning, setSpinning] = useState(false);
   const [rotation, setRotation] = useState(0);
   const [resultText, setResultText] = useState<string | null>(null);
+  const timerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (timerRef.current !== null) window.clearTimeout(timerRef.current);
+    };
+  }, []);
 
   const handleSpin = () => {
     if (spinning || alreadySpunToday) return;
@@ -25,7 +33,8 @@ export function RodaMamakModal({ state, onClaimPrize, onClose }: RodaMamakModalP
     const segAngle = 360 / RODA_PRIZES.length;
     const targetDeg = 360 * 5 + (360 - idx * segAngle - segAngle / 2);
     setRotation(targetDeg);
-    window.setTimeout(() => {
+    timerRef.current = window.setTimeout(() => {
+      timerRef.current = null;
       const prize = RODA_PRIZES[idx];
       setSpinning(false);
       setResultText(`${prize.emoji} ${prize.label}`);
@@ -34,11 +43,11 @@ export function RodaMamakModal({ state, onClaimPrize, onClose }: RodaMamakModalP
   };
 
   return (
-    <div className="modal-backdrop" onClick={onClose}>
+    <div className="modal-backdrop" onClick={() => !spinning && onClose()}>
       <div className="modal-panel" id="modal-roda" style={{ maxWidth: 460, textAlign: 'center' }} onClick={(e) => e.stopPropagation()}>
         <div className="modal-header">
           <h2>🎡 Roda Mamak — Daily Lucky Spin</h2>
-          <button className="modal-close" onClick={onClose} aria-label="Close roda">
+          <button className="modal-close" onClick={() => !spinning && onClose()} disabled={spinning} aria-label="Close roda">
             <X size={18} />
           </button>
         </div>

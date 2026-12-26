@@ -14,6 +14,13 @@ export function RotiTerbangModal({ customerName, onComplete, onClose }: RotiTerb
   const [feedback, setFeedback] = useState('Tap TOSS when the dough enters the gold zone!');
   const posRef = useRef(50);
   const dirRef = useRef(1);
+  const timerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (timerRef.current !== null) window.clearTimeout(timerRef.current);
+    };
+  }, []);
 
   useEffect(() => {
     if (status !== 'playing') return;
@@ -48,19 +55,19 @@ export function RotiTerbangModal({ customerName, onComplete, onClose }: RotiTerb
       if (next >= 5) {
         setStatus('done');
         setFeedback('🔥 5× LEGENDARY ROTI TERBANG!! VIRAL SHOW!');
-        setTimeout(() => onComplete(5), 700);
+        timerRef.current = window.setTimeout(() => onComplete(5), 700);
       } else {
         setFeedback(`✨ ${next}× SPIN! Higher!! (+RM ${next * 24})`);
       }
     } else {
       setStatus('done');
       setFeedback(tosses > 0 ? `😅 Caught it at ${tosses}×! Nice show!` : '😅 Dough slipped! Good try!');
-      setTimeout(() => onComplete(Math.max(1, tosses)), 700);
+      timerRef.current = window.setTimeout(() => onComplete(Math.max(1, tosses)), 700);
     }
   };
 
   return (
-    <div className="modal-backdrop" onClick={onClose}>
+    <div className="modal-backdrop" onClick={() => status === 'playing' && onClose()}>
       <div
         className="modal-panel"
         id="modal-roti-terbang"

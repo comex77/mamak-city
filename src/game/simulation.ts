@@ -2204,9 +2204,10 @@ function updateV5Encounters(state: GameState, dt: number) {
     const t = state.totalTimePlayed;
     state.tompokX = Math.max(1, Math.min(state.gridSize - 2, state.gridSize * 0.5 + Math.sin(t * 0.55) * 2.0));
     state.tompokY = Math.max(1.5, Math.min(state.gridSize - 1.5, state.gridSize * 0.55 + Math.cos(t * 0.42) * 1.6));
-    if ((state.flies?.length ?? 0) > 0) {
-      const targetFly = state.flies[0];
-      state.flies.splice(0, 1);
+    const flyIdx = (state.flies ?? []).findIndex((fl) => fl.life <= 10.8);
+    if (flyIdx !== -1) {
+      const targetFly = state.flies[flyIdx];
+      state.flies.splice(flyIdx, 1);
       state.rm += 4;
       state.stats.rm_earned += 4;
       spawnFloatingText(state, targetFly.tx, targetFly.ty, '🐈‍⬛ Tompok Swat! +RM 4', '#A7F3D0', 1.0);
@@ -2307,8 +2308,18 @@ export function startRivalBattle(state: GameState): void {
   sound.playFever();
 }
 
+export function getLocalDateKey(d = new Date()): string {
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, '0');
+  const day = String(d.getDate()).padStart(2, '0');
+  return `${y}-${m}-${day}`;
+}
+
 export function claimRodaPrize(state: GameState, prizeId: string): string {
-  const today = new Date().toISOString().slice(0, 10);
+  const today = getLocalDateKey();
+  if (state.lastSpinDate === today) {
+    return '🎡 Already claimed today’s Roda Mamak spin!';
+  }
   if (state.lastSpinDate && state.lastSpinDate !== today) {
     state.dailyStreak = Math.min(7, (state.dailyStreak ?? 1) + 1);
   }
