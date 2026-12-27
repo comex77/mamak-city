@@ -194,8 +194,14 @@ export function computeMetrics(state: GameState) {
       penalty += ((item.dirtLevel ?? 0) - 40) * 0.45;
     }
   }
+  for (const item of state.furnitureFloor2 ?? []) {
+    const def = FURNITURE_MAP[item.defId];
+    if (def) decorPop += def.popularity * 0.85;
+  }
   if (state.kakiLimaUnlocked) decorPop += 2.2;
   if (state.canopyUnlocked) decorPop += 1.8;
+  if (state.tompokAdopted) decorPop += 1.5;
+  if (state.muraiAdopted) decorPop += 1.5;
 
   const targetClean = Math.max(15, Math.min(100, Math.round(100 - penalty)));
   state.cleanliness += (targetClean - state.cleanliness) * 0.08;
@@ -214,7 +220,7 @@ export function computeMetrics(state: GameState) {
 }
 
 function getAvailableSeats(state: GameState): Array<{ chair: PlacedFurniture; table: PlacedFurniture }> {
-  const isRaining = state.activeEvent?.type === 'hujan_lebat';
+  const isRaining = state.activeEvent?.type === 'hujan_lebat' || state.weather === 'ribut_petir';
   const seats: Array<{ chair: PlacedFurniture; table: PlacedFurniture }> = [];
   for (const item of state.furniture) {
     if (!isChair(item.defId)) continue;
@@ -815,6 +821,17 @@ function updateCustomers(state: GameState, dt: number, blocked: Set<string>) {
 }
 
 function updateStaff(state: GameState, dt: number, blocked: Set<string>) {
+  // Auto-clear orphaned ready dishes whose customer already left so stoves never clog
+  for (const f of state.furniture) {
+    if (isStove(f.defId) && f.readyDishId && f.readyForCustomerId && !f.reservedBy) {
+      const cust = state.customers.find((c) => c.uid === f.readyForCustomerId);
+      if (!cust || cust.state === 'leaving') {
+        f.readyDishId = null;
+        f.readyForCustomerId = null;
+      }
+    }
+  }
+
   const allowKL = state.kakiLimaUnlocked;
 
   for (const s of state.staff) {

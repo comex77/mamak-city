@@ -1945,6 +1945,7 @@ h3,
 }
 
 /* Smooth Modal Entrance */
+.modal-panel,
 .modal-card {
   animation: modalRise 0.22s cubic-bezier(0.22, 1, 0.36, 1);
 }

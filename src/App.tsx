@@ -635,6 +635,9 @@ export function App() {
   // UI ACTION HANDLERS
   const handleSelectDish = (category: DishCategory, dishId: string) => {
     stateRef.current.activeMenu[category] = dishId;
+    if (category === 'drink' && stateRef.current.signatureCombo) {
+      stateRef.current.signatureCombo.drinkId = dishId;
+    }
     sound.playClick();
     saveGameState(stateRef.current);
     showToast(`Now serving ${DISH_MAP[dishId]?.name}!`);
