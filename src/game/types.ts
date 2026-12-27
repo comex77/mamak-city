@@ -546,6 +546,14 @@ export interface GameState {
   riderFleetLevel: 0 | 1 | 2 | 3;
   riderFleetTimer: number;
   prestigeLevel: number;
+  // v9 Kaunter Lauk Campur Buffet, Cabaran Harian, Radio Mamak & Viral Kat Threads!
+  buffetStock: number;
+  buffetTimer: number;
+  radioStation: RadioStationId;
+  dailyChallenges: DailyChallengesState;
+  threadsLive: ThreadsLiveState | null;
+  nextThreadsLiveIn: number;
+  viralQueueTimer: number;
   activeMenu: Record<DishCategory, string>;
   unlockedDishes: string[];
   dishLevels: Record<string, number>; // dishId -> 1..10
@@ -604,4 +612,30 @@ export interface WatchPartyState {
   remaining: number;
   duration: number;
   rewardRm: number;
+}
+
+export type RadioStationId = 'lofi' | 'rock_kapak' | 'festive';
+
+export interface DailyChallengeTask {
+  id: 'serve' | 'wok' | 'clean';
+  title: string;
+  emoji: string;
+  target: number;
+  progress: number;
+  rewardRm: number;
+  claimed: boolean;
+}
+
+export interface DailyChallengesState {
+  date: string;
+  tasks: DailyChallengeTask[];
+  chestClaimed: boolean;
+}
+
+export interface ThreadsLiveState {
+  hostName: string;
+  served: number;
+  target: number;
+  remaining: number;
+  duration: number;
 }

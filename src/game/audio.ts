@@ -314,6 +314,16 @@ class SoundEngine {
 
   private musicInterval: number | null = null;
   private musicStep = 0;
+  private musicStation: 'lofi' | 'rock_kapak' | 'festive' = 'lofi';
+
+  public setMusicStation(station: 'lofi' | 'rock_kapak' | 'festive') {
+    if (this.musicStation === station) return;
+    this.musicStation = station;
+    if (this.musicInterval !== null) {
+      this.setMusicEnabled(false);
+      this.setMusicEnabled(true);
+    }
+  }
 
   public setMusicEnabled(enabled: boolean) {
     if (typeof window === 'undefined') return;
@@ -326,58 +336,91 @@ class SoundEngine {
     }
     if (this.musicInterval !== null) return;
 
-    // Gentle warm Kopitiam lo-fi pentatonic Rhodes chords & melody
-    const chords = [
-      [261.63, 329.63, 392.0, 493.88], // Cmaj7
-      [220.0, 261.63, 329.63, 392.0], // Am7
-      [174.61, 220.0, 261.63, 329.63], // Fmaj7
-      [196.0, 246.94, 293.66, 392.0], // G6
-    ];
-    const melody = [523.25, 587.33, 659.25, 783.99, 659.25, 587.33, 523.25, 440.0];
+    const stationCfg = {
+      lofi: {
+        chords: [
+          [261.63, 329.63, 392.0, 493.88],
+          [220.0, 261.63, 329.63, 392.0],
+          [174.61, 220.0, 261.63, 329.63],
+          [196.0, 246.94, 293.66, 392.0],
+        ],
+        melody: [523.25, 587.33, 659.25, 783.99, 659.25, 587.33, 523.25, 440.0],
+        chordWave: 'sine' as OscillatorType,
+        melWave: 'triangle' as OscillatorType,
+        intervalMs: 1650,
+      },
+      rock_kapak: {
+        chords: [
+          [164.81, 246.94, 329.63], // E5
+          [196.0, 293.66, 392.0], // G5
+          [146.83, 220.0, 293.66], // D5
+          [220.0, 329.63, 440.0], // A5
+        ],
+        melody: [329.63, 392.0, 440.0, 493.88, 587.33, 493.88, 440.0, 392.0],
+        chordWave: 'triangle' as OscillatorType,
+        melWave: 'sawtooth' as OscillatorType,
+        intervalMs: 1280,
+      },
+      festive: {
+        chords: [
+          [293.66, 369.99, 440.0, 587.33], // Dmaj
+          [246.94, 293.66, 369.99, 493.88], // Bm7
+          [196.0, 246.94, 293.66, 392.0], // Gmaj
+          [220.0, 277.18, 329.63, 440.0], // Amaj
+        ],
+        melody: [587.33, 659.25, 739.99, 880.0, 739.99, 659.25, 587.33, 493.88],
+        chordWave: 'triangle' as OscillatorType,
+        melWave: 'sine' as OscillatorType,
+        intervalMs: 1380,
+      },
+    }[this.musicStation];
 
     const playBar = () => {
       if (this.muted) return;
       const ctx = this.ensureContext();
       if (!ctx) return;
       const now = ctx.currentTime;
-      const chord = chords[this.musicStep % chords.length];
+      const chord = stationCfg.chords[this.musicStep % stationCfg.chords.length];
       chord.forEach((f) => {
         const osc = ctx.createOscillator();
         const gain = ctx.createGain();
         const filter = ctx.createBiquadFilter();
         filter.type = 'lowpass';
-        filter.frequency.value = 900;
-        osc.type = 'sine';
+        filter.frequency.value = this.musicStation === 'rock_kapak' ? 1200 : 900;
+        osc.type = stationCfg.chordWave;
         osc.frequency.setValueAtTime(f, now);
         gain.gain.setValueAtTime(0.0005, now);
-        gain.gain.linearRampToValueAtTime(0.018, now + 0.15);
-        gain.gain.exponentialRampToValueAtTime(0.0005, now + 1.55);
+        gain.gain.linearRampToValueAtTime(0.017, now + 0.12);
+        gain.gain.exponentialRampToValueAtTime(0.0005, now + 1.35);
         osc.connect(filter);
         filter.connect(gain);
         gain.connect(ctx.destination);
         osc.start(now);
-        osc.stop(now + 1.6);
+        osc.stop(now + 1.4);
       });
 
-      // Soft plucked melody note
-      const note = melody[this.musicStep % melody.length];
+      const note = stationCfg.melody[this.musicStep % stationCfg.melody.length];
       const mOsc = ctx.createOscillator();
       const mGain = ctx.createGain();
-      mOsc.type = 'triangle';
-      mOsc.frequency.setValueAtTime(note, now + 0.45);
-      mGain.gain.setValueAtTime(0.0005, now + 0.45);
-      mGain.gain.linearRampToValueAtTime(0.022, now + 0.49);
-      mGain.gain.exponentialRampToValueAtTime(0.0005, now + 1.15);
-      mOsc.connect(mGain);
+      const mFilter = ctx.createBiquadFilter();
+      mFilter.type = 'lowpass';
+      mFilter.frequency.value = 1400;
+      mOsc.type = stationCfg.melWave;
+      mOsc.frequency.setValueAtTime(note, now + 0.38);
+      mGain.gain.setValueAtTime(0.0005, now + 0.38);
+      mGain.gain.linearRampToValueAtTime(this.musicStation === 'rock_kapak' ? 0.012 : 0.022, now + 0.42);
+      mGain.gain.exponentialRampToValueAtTime(0.0005, now + 1.05);
+      mOsc.connect(mFilter);
+      mFilter.connect(mGain);
       mGain.connect(ctx.destination);
-      mOsc.start(now + 0.45);
-      mOsc.stop(now + 1.2);
+      mOsc.start(now + 0.38);
+      mOsc.stop(now + 1.1);
 
       this.musicStep += 1;
     };
 
     playBar();
-    this.musicInterval = window.setInterval(playBar, 1650);
+    this.musicInterval = window.setInterval(playBar, stationCfg.intervalMs);
   }
 
   // Authentic Mamak Shop Ambience (chatter murmur, wok sizzle, spatula clank, cup clinks, teh tarik pour)

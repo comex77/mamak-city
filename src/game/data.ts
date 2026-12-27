@@ -898,6 +898,30 @@ export const FURNITURE: FurnitureDef[] = [
     description: 'Gold-trimmed royal velvet Mamak booth — gifted free when you Prestige!',
     badge: '+11.5★ Pop',
   },
+  {
+    id: 'buffet_counter',
+    name: 'Kaunter Lauk Campur',
+    malaySub: 'Self-Serve Nasi Kandar Buffet',
+    category: 'kitchen',
+    cost: 420,
+    unlockLevel: 4,
+    popularity: 6.0,
+    walkable: false,
+    description: '4 hot trays (Ayam, Sotong, Telur Masin, Kubis) — customers self-serve for +RM 24 every 10s! Tap to refill.',
+    badge: 'Self-Serve RM',
+  },
+  {
+    id: 'radio_mamak',
+    name: 'Radio Mamak 24 Jam',
+    malaySub: 'Vintage Kopitiam Jukebox',
+    category: 'decor',
+    cost: 280,
+    unlockLevel: 3,
+    popularity: 4.5,
+    walkable: false,
+    description: 'Switch between Lo-Fi, 90s Rock Kapak & Festive stations for passive shop buffs!',
+    badge: 'Music Buffs',
+  },
 ];
 
 export const FURNITURE_MAP: Record<string, FurnitureDef> = Object.fromEntries(
@@ -1679,4 +1703,37 @@ export const RIDER_FLEET_TIERS: Array<{
     color: '#DC2626',
     desc: '3 parked superbikes auto-deliver VIP Tapau for +RM 140 every 16s!',
   },
+];
+
+export const RADIO_STATIONS: Array<{
+  id: 'lofi' | 'rock_kapak' | 'festive';
+  name: string;
+  emoji: string;
+  buffText: string;
+}> = [
+  {
+    id: 'lofi',
+    name: 'Kopitiam Lo-Fi',
+    emoji: '☕',
+    buffText: 'Calmer vibes (-15% customer impatience)',
+  },
+  {
+    id: 'rock_kapak',
+    name: '90s Rock Kapak',
+    emoji: '🎸',
+    buffText: 'High energy (+10% crew speed)',
+  },
+  {
+    id: 'festive',
+    name: 'Festive Percussion',
+    emoji: '🥁',
+    buffText: 'Celebration mood (+10% RM tips)',
+  },
+];
+
+export const THREADS_VLOGGERS = [
+  '@KLFoodieThreads',
+  '@AbangMakanMY',
+  '@SitiReviewPadu',
+  '@MamakHunterKL',
 ];

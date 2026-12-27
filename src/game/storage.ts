@@ -18,6 +18,47 @@ export function makeUid(prefix: string): string {
     .slice(2, 6)}`;
 }
 
+function getTodayKeyLocal(): string {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+}
+
+export function createFreshDailyChallenges() {
+  return {
+    date: getTodayKeyLocal(),
+    chestClaimed: false,
+    tasks: [
+      {
+        id: 'serve' as const,
+        title: 'Serve 10 hungry customers',
+        emoji: '🍛',
+        target: 10,
+        progress: 0,
+        rewardRm: 120,
+        claimed: false,
+      },
+      {
+        id: 'wok' as const,
+        title: 'Trigger 3 Wok Hei stove boosts',
+        emoji: '🔥',
+        target: 3,
+        progress: 0,
+        rewardRm: 90,
+        claimed: false,
+      },
+      {
+        id: 'clean' as const,
+        title: 'Clean 2 dirty spots or swat Lalat',
+        emoji: '✨',
+        target: 2,
+        progress: 0,
+        rewardRm: 90,
+        claimed: false,
+      },
+    ],
+  };
+}
+
 export function hasSavedGame(): boolean {
   try {
     return Boolean(localStorage.getItem(SAVE_KEY));
@@ -284,6 +325,13 @@ export function createInitialState(options?: {
     riderFleetLevel: 0,
     riderFleetTimer: 18,
     prestigeLevel: 0,
+    buffetStock: 8,
+    buffetTimer: 10,
+    radioStation: 'lofi',
+    dailyChallenges: createFreshDailyChallenges(),
+    threadsLive: null,
+    nextThreadsLiveIn: 48,
+    viralQueueTimer: 0,
     activeMenu: {
       starter: 'roti_canai',
       main: 'nasi_lemak',
@@ -368,6 +416,8 @@ export function saveGameState(state: GameState): void {
       pasarMalam: null,
       catering: null,
       watchParty: null,
+      threadsLive: null,
+      viralQueueTimer: 0,
       lightningFlash: 0,
       lastSavedAt: Date.now(),
     };
@@ -433,12 +483,22 @@ export function loadGameState(): { state: GameState; offline: OfflineSummary | n
       pasarMalam: null,
       catering: null,
       watchParty: null,
+      threadsLive: null,
+      viralQueueTimer: 0,
+      buffetStock: parsed.buffetStock ?? 8,
+      buffetTimer: 10,
+      radioStation: parsed.radioStation ?? 'lofi',
+      dailyChallenges:
+        parsed.dailyChallenges && parsed.dailyChallenges.date === getTodayKeyLocal()
+          ? parsed.dailyChallenges
+          : createFreshDailyChallenges(),
       weather: 'clear',
       weatherTimer: 55,
       lightningFlash: 0,
       nextPasarMalamIn: 45,
       nextCateringIn: 60,
       nextWatchPartyIn: 52,
+      nextThreadsLiveIn: 48,
       nextOyenIn: parsed.oyenAdopted ? 2 : 24,
       nextInspectionIn: 68,
       nextVehicleIn: 2.0,

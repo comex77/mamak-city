@@ -11,6 +11,7 @@ import {
   MY_PLATES,
   REGULAR_CUSTOMERS,
   RIDER_FLEET_TIERS,
+  THREADS_VLOGGERS,
   VIRAL_TOPPINGS,
   WATCH_PARTY_MATCHES,
   getDishPrice,
@@ -29,7 +30,7 @@ import {
   isStove,
   isTable,
 } from './pathfinding';
-import { makeUid } from './storage';
+import { createFreshDailyChallenges, makeUid } from './storage';
 import type {
   Customer,
   CustomerArchetype,
@@ -43,6 +44,17 @@ import type {
 
 function pick<T>(arr: T[]): T {
   return arr[Math.floor(Math.random() * arr.length)];
+}
+
+function incrementDailyChallenge(state: GameState, id: 'serve' | 'wok' | 'clean', delta = 1) {
+  const today = getLocalDateKey();
+  if (!state.dailyChallenges || state.dailyChallenges.date !== today) {
+    state.dailyChallenges = createFreshDailyChallenges();
+  }
+  const task = state.dailyChallenges.tasks.find((t) => t.id === id);
+  if (task && !task.claimed) {
+    task.progress = Math.min(task.target, task.progress + delta);
+  }
 }
 
 export const DAY_CYCLE_SECONDS = 240; // 4-minute full Malaysian day
@@ -431,7 +443,9 @@ function updateCustomers(state: GameState, dt: number, blocked: Set<string>) {
         continue;
       }
       const buskerCalm = state.busker && state.busker.musicTimer > 0 ? 0.5 : 1.0;
-      const drainRate = (100 / c.maxPatience) * (state.feverTimer > 0 ? 0.5 : 1) * buskerCalm;
+      const radioCalm = state.radioStation === 'lofi' ? 0.85 : 1.0;
+      const drainRate =
+        (100 / c.maxPatience) * (state.feverTimer > 0 ? 0.5 : 1) * buskerCalm * radioCalm;
       c.patience = Math.max(0, c.patience - drainRate * dt);
 
       if (c.patience < 38 && !c.bubbleText) {
@@ -590,13 +604,44 @@ function updateCustomers(state: GameState, dt: number, blocked: Set<string>) {
             : state.weather === 'ribut_petir' && (dishCat === 'starter' || dishCat === 'main')
               ? 1.35
               : 1.0;
-        const finalEarnings = Math.round(earnings * branchRmMult * karmaMult * weatherMult);
+        const radioTipMult = state.radioStation === 'festive' ? 1.1 : 1.0;
+        const viralThreadsMult = (state.viralQueueTimer ?? 0) > 0 ? 1.5 : 1.0;
+        const finalEarnings = Math.round(
+          earnings * branchRmMult * karmaMult * weatherMult * radioTipMult * viralThreadsMult
+        );
         const finalXp = Math.round(xpGain * (state.activeBranch === 'sarawak' ? 1.2 : 1.0));
 
         state.rm += finalEarnings;
         state.stats.rm_earned += finalEarnings;
         state.stats.dishes_served += 1;
         state.popularity = Math.min(50, state.popularity + (c.isVip ? 0.8 : 0.18));
+        incrementDailyChallenge(state, 'serve', 1);
+
+        // v9 Livestream "Viral Kat Threads!" progress
+        if (state.threadsLive) {
+          state.threadsLive.served += 1;
+          if (state.threadsLive.served >= state.threadsLive.target) {
+            state.threadsLive = null;
+            state.viralQueueTimer = 45;
+            state.nextThreadsLiveIn = 95;
+            const viralBonus = Math.round(220 * (1 + (state.prestigeLevel ?? 0) * 0.25));
+            state.rm += viralBonus;
+            state.stats.rm_earned += viralBonus;
+            state.popularity = Math.min(50, state.popularity + 2.0);
+            const mid = Math.floor(state.gridSize / 2);
+            spawnFloatingText(
+              state,
+              mid,
+              state.gridSize,
+              `🔥 VIRAL KAT THREADS!! 2× CROWD +RM ${viralBonus}!`,
+              '#F472B6',
+              1.35
+            );
+            spawnParticles(state, mid, state.gridSize, 'coin', 16);
+            spawnParticles(state, mid, state.gridSize, 'sparkle', 14);
+            sound.playLevelUp();
+          }
+        }
 
         // Tempahan Kenduri / Office Catering progress!
         if (state.catering) {
@@ -868,8 +913,10 @@ function updateStaff(state: GameState, dt: number, blocked: Set<string>) {
     const feverSpeed = state.feverTimer > 0 ? 1.4 : 1.0;
     const turboSpeed = s.boostTimer > 0 ? 1.45 : 1.0;
     const prestigeSpeed = 1 + (state.prestigeLevel ?? 0) * 0.15;
+    const radioSpeed = state.radioStation === 'rock_kapak' ? 1.1 : 1.0;
     const fatigueFactor = s.stamina < 15 ? 0.55 : s.stamina < 35 ? 0.8 : 1.0;
-    const moveSpeed = 2.6 * s.speedBonus * feverSpeed * turboSpeed * prestigeSpeed * fatigueFactor;
+    const moveSpeed =
+      2.6 * s.speedBonus * feverSpeed * turboSpeed * prestigeSpeed * radioSpeed * fatigueFactor;
 
     if (s.state === 'idle' && s.stamina < 24) {
       const freeBench = state.furniture.find(
@@ -1733,6 +1780,9 @@ export function stepSimulation(state: GameState, rawDt: number) {
       state.feverMultiplier = 2.0;
     }
   }
+  if ((state.viralQueueTimer ?? 0) > 0) {
+    state.viralQueueTimer = Math.max(0, (state.viralQueueTimer ?? 0) - dt);
+  }
 
   const blocked = buildBlockedSet(state.furniture);
 
@@ -1747,7 +1797,8 @@ export function stepSimulation(state: GameState, rawDt: number) {
         ? 0.55
         : 1.0;
     const feverSpawn = state.feverTimer > 0 ? 0.55 : 1.0;
-    state.spawnTimer = (2.1 + Math.random() * 1.4) * popSpeed * eventSpeed * feverSpawn;
+    const viralSpawn = (state.viralQueueTimer ?? 0) > 0 ? 0.5 : 1.0;
+    state.spawnTimer = (2.1 + Math.random() * 1.4) * popSpeed * eventSpeed * feverSpawn * viralSpawn;
   }
 
   updateEvents(state, dt);
@@ -1840,6 +1891,7 @@ export function triggerWokHeiBoost(state: GameState, stoveUid: string): boolean 
   state.rm += 1;
   state.stats.rm_earned += 1;
   state.stats.wok_boosts += 1;
+  incrementDailyChallenge(state, 'wok', 1);
   if (state.feverTimer <= 0) {
     state.feverMeter = Math.min(100, state.feverMeter + 3);
   }
@@ -1862,6 +1914,7 @@ export function triggerManualClean(state: GameState, furnUid: string): boolean {
   state.rm += 2;
   state.stats.rm_earned += 2;
   state.stats.manual_cleans += 1;
+  incrementDailyChallenge(state, 'clean', 1);
   if (state.feverTimer <= 0) {
     state.feverMeter = Math.min(100, state.feverMeter + 4);
   }
@@ -2346,7 +2399,7 @@ function updateV5Encounters(state: GameState, dt: number) {
         state.rm += payout;
         state.stats.rm_earned += payout;
         const rx = Math.max(1.2, state.gridSize * 0.25);
-        spawnFloatingText(
+          spawnFloatingText(
           state,
           rx,
           state.gridSize + 0.5,
@@ -2356,6 +2409,65 @@ function updateV5Encounters(state: GameState, dt: number) {
         );
         spawnParticles(state, rx, state.gridSize + 0.5, 'coin', 4);
       }
+    }
+  }
+
+  // 19. v9 Livestream "Viral Kat Threads!" timed food vlogger event
+  if (state.threadsLive) {
+    state.threadsLive.remaining -= dt;
+    if (state.threadsLive.remaining <= 0) {
+      state.threadsLive = null;
+      state.nextThreadsLiveIn = 75 + Math.random() * 25;
+    }
+  } else if ((state.viralQueueTimer ?? 0) <= 0) {
+    state.nextThreadsLiveIn = (state.nextThreadsLiveIn ?? 60) - dt;
+    if (
+      state.nextThreadsLiveIn <= 0 &&
+      !state.blackout &&
+      !state.pasarMalam &&
+      !state.watchParty
+    ) {
+      state.threadsLive = {
+        hostName: pick(THREADS_VLOGGERS),
+        served: 0,
+        target: 5,
+        remaining: 40,
+        duration: 40,
+      };
+      const mid = Math.floor(state.gridSize / 2);
+      spawnFloatingText(
+        state,
+        mid,
+        state.gridSize + 0.4,
+        `📱 ${state.threadsLive.hostName} LIVE! Serve 5!`,
+        '#F472B6',
+        1.2
+      );
+      sound.playOrderPop();
+    }
+  }
+
+  // 20. v9 Kaunter Lauk Campur (Self-Serve Nasi Kandar Buffet)
+  const buffetCounters = state.furniture.filter((f) => f.defId === 'buffet_counter');
+  if (buffetCounters.length > 0 && (state.buffetStock ?? 0) > 0) {
+    state.buffetTimer = (state.buffetTimer ?? 10) - dt * buffetCounters.length;
+    if (state.buffetTimer <= 0) {
+      state.buffetTimer = 10;
+      state.buffetStock = Math.max(0, (state.buffetStock ?? 0) - 1);
+      const payout = Math.round(24 * (1 + (state.prestigeLevel ?? 0) * 0.25));
+      state.rm += payout;
+      state.stats.rm_earned += payout;
+      const counter = buffetCounters[0];
+      spawnFloatingText(
+        state,
+        counter.tx,
+        counter.ty,
+        `🍛 Lauk Campur +RM ${payout}`,
+        '#FBBF24',
+        1.05
+      );
+      spawnParticles(state, counter.tx, counter.ty, 'coin', 4);
+      sound.playCash();
     }
   }
 }
@@ -2647,6 +2759,7 @@ export function swatFly(state: GameState, flyId: string): boolean {
   state.flies.splice(idx, 1);
   state.rm += 3;
   state.stats.rm_earned += 3;
+  incrementDailyChallenge(state, 'clean', 1);
   spawnFloatingText(state, fl.tx, fl.ty, '💥 SWAT! +RM 3', '#FCA5A5', 1.05);
   spawnParticles(state, fl.tx, fl.ty, 'sparkle', 6);
   sound.playSwat();
@@ -2690,4 +2803,73 @@ export function completeKuahOrder(state: GameState, matched: number): number {
   spawnParticles(state, mid, mid, 'coin', 12);
   sound.playLevelUp();
   return reward;
+}
+
+export function refillBuffetCounter(state: GameState): { ok: boolean; msg: string } {
+  const counter = state.furniture.find((f) => f.defId === 'buffet_counter');
+  if (!counter) return { ok: false, msg: 'Place a Kaunter Lauk Campur first!' };
+  if ((state.buffetStock ?? 0) >= 8) return { ok: false, msg: 'Lauk trays are already full (8/8)!' };
+  if (state.rm < 35) return { ok: false, msg: 'Need RM 35 to refill Lauk Campur trays!' };
+
+  state.rm -= 35;
+  state.buffetStock = 8;
+  state.buffetTimer = 10;
+  spawnFloatingText(state, counter.tx, counter.ty, '🍛 Lauk Full 8/8!', '#86EFAC', 1.15);
+  spawnParticles(state, counter.tx, counter.ty, 'sparkle', 10);
+  sound.playPlace();
+  return { ok: true, msg: '🍛 Refilled Kaunter Lauk Campur (8/8 hot trays ready)!' };
+}
+
+export function claimDailyChallenge(state: GameState, taskId: string): { ok: boolean; msg: string } {
+  const today = getLocalDateKey();
+  if (!state.dailyChallenges || state.dailyChallenges.date !== today) {
+    state.dailyChallenges = createFreshDailyChallenges();
+  }
+  const task = state.dailyChallenges.tasks.find((t) => t.id === taskId);
+  if (!task) return { ok: false, msg: 'Daily challenge not found.' };
+  if (task.claimed) return { ok: false, msg: 'Already claimed!' };
+  if (task.progress < task.target) return { ok: false, msg: 'Complete the challenge first!' };
+
+  task.claimed = true;
+  state.rm += task.rewardRm;
+  state.stats.rm_earned += task.rewardRm;
+  const mid = Math.floor(state.gridSize / 2);
+  spawnFloatingText(state, mid, mid, `📅 DAILY! +RM ${task.rewardRm}`, '#86EFAC', 1.2);
+  spawnParticles(state, mid, mid, 'coin', 10);
+  sound.playCash();
+  return { ok: true, msg: `${task.emoji} Claimed +RM ${task.rewardRm} from "${task.title}"!` };
+}
+
+export function claimDailyChest(state: GameState): { ok: boolean; msg: string } {
+  const today = getLocalDateKey();
+  if (!state.dailyChallenges || state.dailyChallenges.date !== today) {
+    state.dailyChallenges = createFreshDailyChallenges();
+  }
+  if (state.dailyChallenges.chestClaimed) {
+    return { ok: false, msg: 'Today’s Daily Chest is already claimed!' };
+  }
+  const allDone = state.dailyChallenges.tasks.every((t) => t.progress >= t.target);
+  if (!allDone) {
+    return { ok: false, msg: 'Finish all 3 Daily Boss Challenges to unlock the Chest!' };
+  }
+
+  state.dailyChallenges.chestClaimed = true;
+  state.rm += 350;
+  state.stats.rm_earned += 350;
+  for (let i = 0; i < 4; i++) {
+    const ing = pick(INGREDIENT_LIST).id;
+    state.ingredients[ing] = (state.ingredients[ing] ?? 0) + 1;
+  }
+  if (state.feverTimer <= 0) {
+    state.feverMeter = Math.min(100, state.feverMeter + 30);
+  }
+  const mid = Math.floor(state.gridSize / 2);
+  spawnFloatingText(state, mid, mid, '🎁 DAILY CHEST! +RM 350 & 4 SPICES!', '#FDE047', 1.35);
+  spawnParticles(state, mid, mid, 'coin', 18);
+  spawnParticles(state, mid, mid, 'sparkle', 14);
+  sound.playLevelUp();
+  return {
+    ok: true,
+    msg: '🎁 Opened Daily Bonus Chest: +RM 350, +4 Pasar Spices & +30% Fever!',
+  };
 }

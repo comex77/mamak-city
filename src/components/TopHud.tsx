@@ -261,6 +261,22 @@ export function TopHud({
               <span className="sub-val">{Math.ceil(state.busker.musicTimer)}s</span>
             </div>
           )}
+
+          {(state.viralQueueTimer ?? 0) > 0 && (
+            <div
+              className="hud-pill"
+              id="hud-viral-threads"
+              style={{
+                background: 'linear-gradient(135deg, #fdf2f8 0%, #fbcfe8 100%)',
+                borderColor: '#db2777',
+                color: '#831843',
+              }}
+              title="Viral Kat Threads! 2× Crowd Arrival & 1.5× Tips!"
+            >
+              <span>🔥 VIRAL THREADS</span>
+              <span className="sub-val">{Math.ceil(state.viralQueueTimer)}s</span>
+            </div>
+          )}
         </div>
 
         <div className="hud-group hud-controls">
@@ -512,6 +528,28 @@ export function TopHud({
           <button id="btn-start-kuah-order" className="btn btn-warm btn-sm" onClick={onOpenKuahOrder}>
             🍛 Scoop Kuah!
           </button>
+        </div>
+      ) : state.threadsLive ? (
+        <div
+          className="event-banner has-progress"
+          id="threads-live-banner"
+          style={{ borderColor: '#ec4899', background: 'rgba(131, 24, 67, 0.94)' }}
+        >
+          <span className="event-banner-emoji">📱</span>
+          <div className="event-banner-text">
+            <strong>LIVESTREAM: Viral Kat Threads! ({state.threadsLive.hostName})</strong>
+            <span>
+              Serve {state.threadsLive.served}/{state.threadsLive.target} dishes before timer ends for 2× Viral Queue &amp; +RM 220! ({Math.ceil(state.threadsLive.remaining)}s)
+            </span>
+          </div>
+          <div className="event-banner-progress">
+            <div
+              style={{
+                width: `${Math.max(0, Math.min(100, (state.threadsLive.remaining / Math.max(1, state.threadsLive.duration)) * 100))}%`,
+                background: '#f472b6',
+              }}
+            />
+          </div>
         </div>
       ) : state.pasarMalam ? (
         <div

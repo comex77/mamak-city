@@ -1,7 +1,7 @@
 import { Move, Package, RotateCw, Trash2, X } from 'lucide-react';
-import { DISH_MAP, FURNITURE_MAP } from '../game/data';
+import { DISH_MAP, FURNITURE_MAP, RADIO_STATIONS } from '../game/data';
 import { isStove, isTable } from '../game/pathfinding';
-import type { GameState, SelectedEntity, StaffRole } from '../game/types';
+import type { GameState, RadioStationId, SelectedEntity, StaffRole } from '../game/types';
 
 interface EntityPopoverProps {
   state: GameState;
@@ -20,6 +20,8 @@ interface EntityPopoverProps {
   onTipBusker: () => void;
   onInteractPeddler: () => void;
   onSettleKira: (uid: string) => void;
+  onRefillBuffet: () => void;
+  onSelectRadioStation: (station: RadioStationId) => void;
 }
 
 export function EntityPopover({
@@ -39,6 +41,8 @@ export function EntityPopover({
   onTipBusker,
   onInteractPeddler,
   onSettleKira,
+  onRefillBuffet,
+  onSelectRadioStation,
 }: EntityPopoverProps) {
   if (!selected) return null;
 
@@ -236,16 +240,45 @@ export function EntityPopover({
   const canClean =
     (isTable(furn.defId) && Boolean(furn.dirty)) ||
     (furn.defId === 'toilet' && (furn.dirtLevel ?? 0) >= 20 && !furn.occupiedBy);
+  const isBuffet = furn.defId === 'buffet_counter';
+  const isRadio = furn.defId === 'radio_mamak';
+  const buffetStock = state.buffetStock ?? 0;
 
   return (
     <div className="entity-popover" id="entity-popover">
       <div className="entity-info">
         <strong>{def.name}</strong>
         <span>
-          {def.malaySub} · +{def.popularity}★ Pop
+          {isBuffet
+            ? `🍛 Hot Lauk Stock: ${buffetStock}/8 · Self-serve +RM 24/10s`
+            : isRadio
+              ? `📻 Playing: ${RADIO_STATIONS.find((r) => r.id === (state.radioStation ?? 'lofi'))?.name ?? 'Kopitiam Lo-Fi'}`
+              : `${def.malaySub} · +${def.popularity}★ Pop`}
         </span>
       </div>
       <div className="entity-actions">
+        {isBuffet && buffetStock < 8 && (
+          <button
+            id="btn-refill-buffet"
+            className="btn btn-warm btn-sm"
+            disabled={state.rm < 35}
+            onClick={onRefillBuffet}
+          >
+            🍛 Refill Lauk (RM 35)
+          </button>
+        )}
+        {isRadio &&
+          RADIO_STATIONS.map((st) => (
+            <button
+              key={st.id}
+              id={`btn-pop-radio-${st.id}`}
+              className={`btn btn-sm ${(state.radioStation ?? 'lofi') === st.id ? 'btn-warm' : 'btn-ghost'}`}
+              onClick={() => onSelectRadioStation(st.id)}
+              title={st.buffText}
+            >
+              {st.emoji}
+            </button>
+          ))}
         {canWok && (
           <button className="btn btn-warm btn-sm" onClick={() => onWokBoost(furn.uid)}>
             🔥 Wok Hei Boost!

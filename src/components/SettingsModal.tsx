@@ -1,8 +1,8 @@
 import { Cloud, Copy, Home, RotateCcw, Save, Upload, X } from 'lucide-react';
 import { useState } from 'react';
-import { BRANCHES, FESTIVALS } from '../game/data';
+import { BRANCHES, FESTIVALS, RADIO_STATIONS } from '../game/data';
 import { exportSaveCode, getSavedCloudCode, uploadCloudSave } from '../game/storage';
-import type { BranchId, FestivalId, GameState, LanguageId } from '../game/types';
+import type { BranchId, FestivalId, GameState, LanguageId, RadioStationId } from '../game/types';
 
 interface SettingsModalProps {
   state: GameState;
@@ -11,6 +11,7 @@ interface SettingsModalProps {
   onSelectFestival: (festivalId: FestivalId) => void;
   onSelectBranch: (branchId: BranchId) => void;
   onSelectLanguage: (lang: LanguageId) => void;
+  onSelectRadioStation: (station: RadioStationId) => void;
   onRestoreSave: (codeInput: string) => Promise<{ ok: boolean; msg: string }>;
   onManualSave: () => void;
   onOpenStartScreen: () => void;
@@ -25,6 +26,7 @@ export function SettingsModal({
   onSelectFestival,
   onSelectBranch,
   onSelectLanguage,
+  onSelectRadioStation,
   onRestoreSave,
   onManualSave,
   onOpenStartScreen,
@@ -131,6 +133,38 @@ export function SettingsModal({
                   {l.label}
                 </button>
               ))}
+            </div>
+          </div>
+
+          <div className="item-card" id="settings-radio-card">
+            <div className="item-name">📻 Radio Mamak 24 Jam</div>
+            <div style={{ fontSize: 12, color: '#6c5343' }}>
+              Switch your shop’s procedural music station — each station gives a live gameplay buff!
+            </div>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(145px, 1fr))', gap: 6 }}>
+              {RADIO_STATIONS.map((st) => {
+                const active = (state.radioStation ?? 'lofi') === st.id;
+                return (
+                  <button
+                    key={st.id}
+                    id={`btn-radio-${st.id}`}
+                    className={`btn btn-sm ${active ? 'btn-warm' : 'btn-ghost'}`}
+                    style={{
+                      flexDirection: 'column',
+                      alignItems: 'flex-start',
+                      textAlign: 'left',
+                      padding: '8px 10px',
+                      gap: 2,
+                    }}
+                    onClick={() => onSelectRadioStation(st.id)}
+                  >
+                    <span style={{ fontWeight: 800 }}>
+                      {st.emoji} {st.name} {active ? '🔊' : ''}
+                    </span>
+                    <span style={{ fontSize: 10.5, opacity: 0.85, fontWeight: 600 }}>{st.buffText}</span>
+                  </button>
+                );
+              })}
             </div>
           </div>
 

@@ -28,6 +28,7 @@ import {
   INGREDIENTS,
   INGREDIENT_LIST,
   QUESTS,
+  RADIO_STATIONS,
   STAFF_CANDIDATES,
   getDishUpgradeCost,
 } from './game/data';
@@ -39,6 +40,8 @@ import {
   boostStaffWithDrink,
   canPlaceFurnitureAt,
   cheerWatchParty,
+  claimDailyChallenge,
+  claimDailyChest,
   claimRodaPrize,
   collectCrate,
   completeKuahOrder,
@@ -50,6 +53,7 @@ import {
   inventViralDish,
   packTapauOrder,
   petOyen,
+  refillBuffetCounter,
   resolveDoublePark,
   servePasarMalamTap,
   settleBossKira,
@@ -88,6 +92,7 @@ import type {
   IngredientId,
   LanguageId,
   OfflineSummary,
+  RadioStationId,
   SelectedEntity,
   StaffOutfitId,
   StaffRole,
@@ -602,6 +607,13 @@ export function App() {
           forceUi();
           return;
         }
+        if (f.defId === 'buffet_counter' && (state.buffetStock ?? 0) <= 0) {
+          const res = refillBuffetCounter(state);
+          showToast(res.msg);
+          if (res.ok) saveGameState(state);
+          forceUi();
+          return;
+        }
       }
       sound.playClick();
       setSelected({ kind: 'furniture', uid: hit.uid });
@@ -1035,10 +1047,33 @@ export function App() {
     forceUi();
   };
 
+  const handleRefillBuffet = () => {
+    const s = stateRef.current;
+    const res = refillBuffetCounter(s);
+    showToast(res.msg);
+    if (res.ok) saveGameState(s);
+    forceUi();
+  };
+
+  const handleSelectRadioStation = (station: RadioStationId) => {
+    const s = stateRef.current;
+    s.radioStation = station;
+    sound.setMusicStation(station);
+    if (!s.muted && !s.musicOn) {
+      s.musicOn = true;
+      sound.setMusicEnabled(true);
+    }
+    const info = RADIO_STATIONS.find((r) => r.id === station);
+    saveGameState(s);
+    showToast(`📻 ${info?.emoji ?? '🎵'} ${info?.name ?? station}: ${info?.buffText ?? ''}`);
+    forceUi();
+  };
+
   const handleContinueGame = () => {
     const s = stateRef.current;
     sound.muted = s.muted;
     sound.playOrderPop();
+    sound.setMusicStation(s.radioStation ?? 'lofi');
     sound.setAmbienceEnabled(s.ambienceOn && !s.muted);
     sound.setMusicEnabled(s.musicOn && !s.muted);
     setShowStartScreen(false);
@@ -1052,6 +1087,7 @@ export function App() {
     sound.muted = fresh.muted;
     sound.setRainSoundEnabled(false);
     sound.setAmbienceEnabled(false);
+    sound.setMusicStation(fresh.radioStation ?? 'lofi');
     sound.setMusicEnabled(false);
     saveGameState(fresh);
     setHasSave(true);
@@ -1085,6 +1121,7 @@ export function App() {
     stateRef.current = res.state;
     sound.muted = res.state.muted;
     sound.setRainSoundEnabled(false);
+    sound.setMusicStation(res.state.radioStation ?? 'lofi');
     sound.setAmbienceEnabled(res.state.ambienceOn && !res.state.muted);
     sound.setMusicEnabled(res.state.musicOn && !res.state.muted);
     setHasSave(true);
@@ -1388,6 +1425,8 @@ export function App() {
                   forceUi();
                 }
               }}
+              onRefillBuffet={handleRefillBuffet}
+              onSelectRadioStation={handleSelectRadioStation}
             />
           )}
 
@@ -1523,6 +1562,18 @@ export function App() {
               state={state}
               onClose={() => setActiveModal('none')}
               onClaimQuest={handleClaimQuest}
+              onClaimDailyTask={(taskId) => {
+                const res = claimDailyChallenge(state, taskId);
+                showToast(res.msg);
+                if (res.ok) saveGameState(state);
+                forceUi();
+              }}
+              onClaimDailyChest={() => {
+                const res = claimDailyChest(state);
+                showToast(res.msg);
+                if (res.ok) saveGameState(state);
+                forceUi();
+              }}
             />
           )}
 
@@ -1601,6 +1652,7 @@ export function App() {
                 );
                 forceUi();
               }}
+              onSelectRadioStation={handleSelectRadioStation}
               onRestoreSave={handleRestoreSave}
               onManualSave={() => {
                 saveGameState(state);

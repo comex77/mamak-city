@@ -17,9 +17,17 @@ export function BottomDock({
   onOpenModal,
   onToggleBuild,
 }: BottomDockProps) {
-  const claimableQuests = QUESTS.filter(
-    (q) => !state.claimedQuests.includes(q.id) && state.stats[q.metric] >= q.target
-  ).length;
+  const dailyTasks = state.dailyChallenges?.tasks ?? [];
+  const claimableDaily =
+    dailyTasks.filter((t) => !t.claimed && t.progress >= t.target).length +
+    (!state.dailyChallenges?.chestClaimed &&
+    dailyTasks.length > 0 &&
+    dailyTasks.every((t) => t.progress >= t.target)
+      ? 1
+      : 0);
+  const claimableQuests =
+    QUESTS.filter((q) => !state.claimedQuests.includes(q.id) && state.stats[q.metric] >= q.target)
+      .length + claimableDaily;
 
   const tiredStaffCount = state.staff.filter((s) => s.stamina < 30).length;
   const lang = state.language;

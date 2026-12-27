@@ -1094,7 +1094,8 @@ function drawFurnitureItem(
   isBolaEvent: boolean,
   isNight: boolean,
   alpha = 1,
-  hideStatusBadges = false
+  hideStatusBadges = false,
+  buffetStock = 8
 ) {
   const { sx, sy } = tileToIso(item.tx, item.ty);
   ctx.save();
@@ -1839,8 +1840,83 @@ function drawFurnitureItem(
       ctx.fill();
       break;
     }
+
+    case 'buffet_counter': {
+      // Stainless steel Nasi Kandar Lauk Campur self-serve counter
+      drawIsoBox(ctx, sx, sy + 4, 60, 30, 18, '#E2E8F0', '#94A3B8', '#64748B', '#475569');
+      // 4 colorful hot lauk trays (Ayam Goreng, Sotong Sambal, Telur Masin, Kubis)
+      const trayColors =
+        buffetStock > 0
+          ? ['#D97706', '#DC2626', '#EAB308', '#16A34A']
+          : ['#94A3B8', '#94A3B8', '#94A3B8', '#94A3B8'];
+      const trayOffsets: Array<[number, number]> = [
+        [-11, -21],
+        [3, -24],
+        [-3, -15],
+        [11, -18],
+      ];
+      trayOffsets.forEach(([ox, oy], idx) => {
+        ctx.fillStyle = '#475569';
+        drawRoundedRect(ctx, sx + ox - 6, cy + oy - 4, 12, 8, 2);
+        ctx.fill();
+        ctx.fillStyle = trayColors[idx];
+        drawRoundedRect(ctx, sx + ox - 4.5, cy + oy - 2.5, 9, 5, 1.5);
+        ctx.fill();
+      });
+      // Glass sneeze-guard canopy
+      ctx.fillStyle = 'rgba(224, 242, 254, 0.38)';
+      ctx.strokeStyle = 'rgba(186, 230, 253, 0.85)';
+      ctx.lineWidth = 1.2;
+      drawRoundedRect(ctx, sx - 20, cy - 38, 40, 13, 3);
+      ctx.fill();
+      ctx.stroke();
+      break;
+    }
+
+    case 'radio_mamak': {
+      // Vintage wooden tabletop Mamak radio
+      drawIsoBox(ctx, sx, sy + 4, 42, 21, 10, '#A16207', '#854D0E', '#713F12');
+      drawIsoBox(ctx, sx, sy - 6, 32, 16, 14, '#B45309', '#92400E', '#78350F', '#FDE68A');
+      // Glowing amber tuning dial
+      ctx.fillStyle = '#FEF08A';
+      drawRoundedRect(ctx, sx - 9, cy - 23, 18, 5, 2);
+      ctx.fill();
+      ctx.fillStyle = '#DC2626';
+      ctx.fillRect(sx - 2 + Math.sin(nowSec * 1.5) * 4, cy - 23, 1.8, 5);
+      // Chrome antenna
+      ctx.strokeStyle = '#CBD5E1';
+      ctx.lineWidth = 1.4;
+      ctx.beginPath();
+      ctx.moveTo(sx + 8, cy - 27);
+      ctx.lineTo(sx + 16, cy - 42);
+      ctx.stroke();
+      // Gently floating musical note
+      const noteY = cy - 36 - ((nowSec * 14) % 14);
+      ctx.fillStyle = 'rgba(253, 224, 71, 0.9)';
+      ctx.font = '700 11px "Plus Jakarta Sans", sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText('♪', sx - 2 + Math.sin(nowSec * 3) * 4, noteY);
+      break;
+    }
   }
   ctx.restore();
+
+  // Kaunter Lauk Campur live stock / refill badge
+  if (!hideStatusBadges && item.defId === 'buffet_counter') {
+    const empty = buffetStock <= 0;
+    const pulse = empty ? 1 + Math.sin(nowSec * 6.5) * 0.08 : 1;
+    ctx.save();
+    ctx.translate(sx, cy - 50);
+    ctx.scale(pulse, pulse);
+    ctx.fillStyle = empty ? 'rgba(220, 38, 38, 0.94)' : 'rgba(22, 101, 52, 0.9)';
+    drawRoundedRect(ctx, -28, -9, 56, 16, 8);
+    ctx.fill();
+    ctx.fillStyle = '#FEFCE8';
+    ctx.font = '700 8.5px "Plus Jakarta Sans", sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText(empty ? '🔄 REFILL' : `🍛 ${buffetStock}/8`, 0, 2);
+    ctx.restore();
+  }
 
   // Cooking progress bar + interactive "TAP!" badge
   if (!hideStatusBadges && isStove(item.defId) && item.cookingOrderId) {
@@ -2528,7 +2604,8 @@ export function renderGameCanvas(
           isBolaEvent,
           day.isNight && !isBlackout,
           1,
-          buildMode.active
+          buildMode.active,
+          state.buffetStock ?? 8
         ),
     });
   }
@@ -3101,6 +3178,74 @@ function drawV5StreetAndFlies(
   isNight: boolean
 ) {
   ctx.save();
+
+  // 0. v9 Livestream "Viral Kat Threads!" Vlogger + Ring-Light Tripod on Kaki Lima
+  if (state.threadsLive) {
+    const lx = Math.max(1.4, state.gridSize - 2.2);
+    const ly = state.gridSize + 0.52;
+    const p = tileToIso(lx, ly);
+    const vx = p.sx;
+    const vy = p.sy + TILE_H / 2;
+    const bob = Math.abs(Math.sin(nowSec * 5.2)) * 2;
+
+    // Ground shadow
+    ctx.fillStyle = 'rgba(0,0,0,0.24)';
+    ctx.beginPath();
+    ctx.ellipse(vx, vy + 2, 16, 7, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Vlogger character (trendy hoodie)
+    ctx.fillStyle = '#EC4899';
+    drawRoundedRect(ctx, vx - 14, vy - 23 - bob, 16, 17, 5);
+    ctx.fill();
+    ctx.fillStyle = '#E0AC69';
+    ctx.beginPath();
+    ctx.arc(vx - 6, vy - 30 - bob, 7.5, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#1E1B4B';
+    ctx.beginPath();
+    ctx.arc(vx - 6, vy - 33 - bob, 7.2, Math.PI, Math.PI * 2);
+    ctx.fill();
+
+    // Tripod stand
+    ctx.strokeStyle = '#334155';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(vx + 12, vy - 28);
+    ctx.lineTo(vx + 6, vy + 2);
+    ctx.moveTo(vx + 12, vy - 28);
+    ctx.lineTo(vx + 18, vy + 2);
+    ctx.moveTo(vx + 12, vy - 28);
+    ctx.lineTo(vx + 12, vy + 3);
+    ctx.stroke();
+
+    // Glowing Ring Light + Phone
+    const glow = 0.55 + Math.sin(nowSec * 8) * 0.25;
+    ctx.strokeStyle = `rgba(244, 114, 182, ${glow})`;
+    ctx.lineWidth = 4.5;
+    ctx.beginPath();
+    ctx.arc(vx + 12, vy - 34, 9.5, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.strokeStyle = '#FFFFFF';
+    ctx.lineWidth = 2.2;
+    ctx.beginPath();
+    ctx.arc(vx + 12, vy - 34, 8, 0, Math.PI * 2);
+    ctx.stroke();
+    // Phone in center
+    ctx.fillStyle = '#0F172A';
+    ctx.fillRect(vx + 9.5, vy - 38, 5, 8);
+    ctx.fillStyle = '#EF4444';
+    ctx.beginPath();
+    ctx.arc(vx + 12, vy - 35, 1.5, 0, Math.PI * 2);
+    ctx.fill();
+
+    drawSpeechBubble(
+      ctx,
+      vx + 2,
+      vy - 56,
+      `📱 LIVE ON THREADS! (${state.threadsLive.served}/${state.threadsLive.target})`
+    );
+  }
 
   // 1. Midnight Geng Konvoi Motor (4 parked Kapcai/Superbikes along the curb!)
   if (state.convoy) {
