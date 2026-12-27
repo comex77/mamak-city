@@ -7,6 +7,7 @@ import { KuahBanjirModal } from './components/KuahBanjirModal';
 import { LeaderboardModal } from './components/LeaderboardModal';
 import { MenuModal } from './components/MenuModal';
 import { OfflineModal } from './components/OfflineModal';
+import { OrderChitsRail } from './components/OrderChitsRail';
 import { PasarModal } from './components/PasarModal';
 import { PhotoReviewsModal } from './components/PhotoReviewsModal';
 import { QuestsModal } from './components/QuestsModal';
@@ -48,6 +49,7 @@ import {
   completeRotiShow,
   feedOyen,
   fixBlackout,
+  getDayPhaseInfo,
   grantXp,
   interactPeddler,
   inventViralDish,
@@ -1166,9 +1168,40 @@ export function App() {
   };
 
   const state = stateRef.current;
+  const dayPhase = getDayPhaseInfo(state.timeOfDay);
+
+  const [celebrationBanner, setCelebrationBanner] = useState<{ id: number; text: string } | null>(
+    null
+  );
+  const prevLevelRef = useRef(state.level);
+  const prevFeverActiveRef = useRef(state.feverTimer > 0);
+  const celebrationTimerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    const triggerBanner = (text: string) => {
+      setCelebrationBanner({ id: Date.now(), text });
+      if (celebrationTimerRef.current) window.clearTimeout(celebrationTimerRef.current);
+      celebrationTimerRef.current = window.setTimeout(() => setCelebrationBanner(null), 2450);
+    };
+
+    if (state.level > prevLevelRef.current && !showStartScreen) {
+      triggerBanner(`🎉 LEVEL ${state.level} UNLOCKED!!`);
+    }
+    prevLevelRef.current = state.level;
+
+    const feverNow = state.feverTimer > 0;
+    if (feverNow && !prevFeverActiveRef.current && !showStartScreen) {
+      triggerBanner(`🧋 TEH TARIK FEVER ${state.feverMultiplier}× RM!!`);
+    }
+    prevFeverActiveRef.current = feverNow;
+  }, [state.level, state.feverTimer, state.feverMultiplier, showStartScreen]);
 
   return (
-    <main className="game-shell">
+    <main
+      className="game-shell"
+      data-theme-time={dayPhase.isNight ? 'night' : 'day'}
+      data-theme-weather={state.weather ?? 'clear'}
+    >
       <canvas
         ref={canvasRef}
         id="mamak-canvas"
@@ -1190,6 +1223,12 @@ export function App() {
         />
       ) : (
         <>
+          {celebrationBanner && (
+            <div key={celebrationBanner.id} className="celebration-banner" id="celebration-banner">
+              {celebrationBanner.text}
+            </div>
+          )}
+
           <TopHud
             state={state}
             isPaused={isPaused}
@@ -1323,7 +1362,21 @@ export function App() {
               sound.playClick();
               setActiveModal('settings');
             }}
-          />
+          >
+            {!cleanView &&
+              !buildMode.active &&
+              activeModal === 'none' &&
+              !(state.activeFloor === 2 && state.floor2Unlocked) && (
+                <OrderChitsRail
+                  state={state}
+                  onWokBoost={(stoveUid) => {
+                    if (triggerWokHeiBoost(state, stoveUid)) {
+                      forceUi();
+                    }
+                  }}
+                />
+              )}
+          </TopHud>
 
           {/* Floating Tapau Delivery Rider Ticket */}
           {!cleanView && state.tapauOrder && !buildMode.active && activeModal === 'none' && (

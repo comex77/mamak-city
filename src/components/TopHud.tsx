@@ -14,8 +14,8 @@ import {
   Volume2,
   VolumeX,
 } from 'lucide-react';
-import { useState } from 'react';
-import { BRANCH_MAP, FESTIVAL_MAP } from '../game/data';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { BRANCH_MAP, FESTIVAL_MAP, RADIO_STATIONS } from '../game/data';
 import { tr } from '../game/i18n';
 import { getDayPhaseInfo, getLocalDateKey } from '../game/simulation';
 import type { GameState } from '../game/types';
@@ -43,6 +43,7 @@ interface TopHudProps {
   onToggleMute: () => void;
   onToggleSpeed: () => void;
   onOpenSettings: () => void;
+  children?: ReactNode;
 }
 
 export function TopHud({
@@ -68,8 +69,51 @@ export function TopHud({
   onToggleMute,
   onToggleSpeed,
   onOpenSettings,
+  children,
 }: TopHudProps) {
   const [toolsOpen, setToolsOpen] = useState(false);
+  const [buffsOpen, setBuffsOpen] = useState(false);
+
+  // Smooth rolling RM counter + delta pop animation
+  const [displayRm, setDisplayRm] = useState(state.rm);
+  const [rmBump, setRmBump] = useState(false);
+  const [rmDelta, setRmDelta] = useState<{ id: number; amount: number } | null>(null);
+  const prevRmRef = useRef(state.rm);
+  const displayRmRef = useRef(state.rm);
+
+  useEffect(() => {
+    const prev = prevRmRef.current;
+    const target = state.rm;
+    prevRmRef.current = target;
+    if (target === prev) return;
+
+    if (target > prev) {
+      setRmBump(true);
+      setRmDelta({ id: Date.now(), amount: target - prev });
+      const bumpTimer = window.setTimeout(() => setRmBump(false), 340);
+      const deltaTimer = window.setTimeout(() => setRmDelta(null), 920);
+      const startVal = displayRmRef.current;
+      const startAt = performance.now();
+      let rafId = 0;
+      const tick = (now: number) => {
+        const p = Math.min(1, (now - startAt) / 280);
+        const eased = 1 - Math.pow(1 - p, 3);
+        const val = Math.round(startVal + (target - startVal) * eased);
+        displayRmRef.current = val;
+        setDisplayRm(val);
+        if (p < 1) rafId = requestAnimationFrame(tick);
+      };
+      rafId = requestAnimationFrame(tick);
+      return () => {
+        window.clearTimeout(bumpTimer);
+        window.clearTimeout(deltaTimer);
+        cancelAnimationFrame(rafId);
+      };
+    } else {
+      displayRmRef.current = target;
+      setDisplayRm(target);
+    }
+  }, [state.rm]);
 
   if (cleanView) {
     return (
@@ -103,6 +147,76 @@ export function TopHud({
   const spinAvailable = state.lastSpinDate !== today;
   const lang = state.language;
 
+  // Compact Active Buffs aggregator (declutters Top HUD when multiple buffs stack)
+  const activeBuffs: Array<{
+    id: string;
+    shortLabel: string;
+    label: string;
+    timer?: string;
+    accent?: string;
+  }> = [];
+
+  if ((state.viralQueueTimer ?? 0) > 0) {
+    activeBuffs.push({
+      id: 'viral_threads',
+      shortLabel: '🔥 VIRAL',
+      label: '🔥 Viral Kat Threads (2× Crowd, 1.5× Tips)',
+      timer: `${Math.ceil(state.viralQueueTimer)}s`,
+      accent: '#db2777',
+    });
+  }
+  if (state.weather && state.weather !== 'clear') {
+    activeBuffs.push({
+      id: 'weather',
+      shortLabel: state.weather === 'panas_terik' ? '☀️ Panas' : '⛈️ Ribut',
+      label:
+        state.weather === 'panas_terik'
+          ? '☀️ Panas Terik (2× Cold Drinks/Desserts)'
+          : '⛈️ Ribut Petir (+35% Hot Dishes)',
+      accent: state.weather === 'panas_terik' ? '#f59e0b' : '#0284c7',
+    });
+  }
+  if ((state.karmaAuraTimer ?? 0) > 0) {
+    activeBuffs.push({
+      id: 'karma',
+      shortLabel: '🙏 +15%',
+      label: '🙏 Abang Tisu Karma Aura (+15% RM)',
+      timer: `${Math.ceil(state.karmaAuraTimer)}s`,
+    });
+  }
+  if ((state.karipapStock ?? 0) > 0) {
+    activeBuffs.push({
+      id: 'karipap',
+      shortLabel: `🥟 ×${state.karipapStock}`,
+      label: `🥟 Mak Cik Karipap (+RM 9/sale)`,
+      timer: `×${state.karipapStock}`,
+    });
+  }
+  if (state.oyenAuraTimer > 0) {
+    activeBuffs.push({
+      id: 'oyen',
+      shortLabel: '🐈 +20%',
+      label: '🐈 Kucing Oyen Purr Aura (+20% Tips)',
+      timer: `${Math.ceil(state.oyenAuraTimer)}s`,
+    });
+  }
+  if (buskerPlaying && state.busker) {
+    activeBuffs.push({
+      id: 'busker',
+      shortLabel: '🎸 Chill',
+      label: '🎸 Acoustic Busker (-50% Wait Drain)',
+      timer: `${Math.ceil(state.busker.musicTimer)}s`,
+    });
+  }
+  const radioInfo = RADIO_STATIONS.find((r) => r.id === (state.radioStation ?? 'lofi'));
+  if (radioInfo && state.musicOn && !state.muted) {
+    activeBuffs.push({
+      id: 'radio',
+      shortLabel: `${radioInfo.emoji} Radio`,
+      label: `📻 ${radioInfo.name} (${radioInfo.buffText})`,
+    });
+  }
+
   return (
     <div className="top-hud-stack">
       <header className="top-hud">
@@ -120,8 +234,13 @@ export function TopHud({
             </div>
           </div>
 
-          <div className="hud-pill rm-pill" id="hud-rm">
-            <span>💰 RM {state.rm.toLocaleString()}</span>
+          <div className={`hud-pill rm-pill ${rmBump ? 'rm-bump' : ''}`} id="hud-rm">
+            <span>💰 RM {displayRm.toLocaleString()}</span>
+            {rmDelta && (
+              <span key={rmDelta.id} className="rm-delta-pop">
+                +RM {rmDelta.amount}
+              </span>
+            )}
           </div>
 
           {(state.prestigeLevel ?? 0) > 0 && (
@@ -168,36 +287,6 @@ export function TopHud({
             <span>{day.label}</span>
           </div>
 
-          {state.weather && state.weather !== 'clear' && (
-            <div
-              className="hud-pill"
-              id="hud-weather-pill"
-              style={
-                state.weather === 'panas_terik'
-                  ? {
-                      background: 'linear-gradient(135deg, #fef3c7 0%, #fde68a 100%)',
-                      borderColor: '#f59e0b',
-                      color: '#78350f',
-                    }
-                  : {
-                      background: 'linear-gradient(135deg, #e0f2fe 0%, #cbd5e1 100%)',
-                      borderColor: '#0284c7',
-                      color: '#0f172a',
-                    }
-              }
-              title={
-                state.weather === 'panas_terik'
-                  ? 'Panas Terik! Cold drinks & desserts earn 2× RM!'
-                  : 'Ribut Petir! Cozy zinc-roof rain & +35% RM on hot dishes!'
-              }
-            >
-              <span>{state.weather === 'panas_terik' ? '☀️ Panas' : '⛈️ Ribut'}</span>
-              <span className="sub-val hide-sm">
-                {state.weather === 'panas_terik' ? '2× Cold' : '+35% Hot'}
-              </span>
-            </div>
-          )}
-
           {branch && (
             <button
               id="hud-branch-pill"
@@ -228,53 +317,39 @@ export function TopHud({
             </button>
           )}
 
-          {(state.karmaAuraTimer ?? 0) > 0 && (
-            <div className="hud-pill oyen-pill" title="Abang Tisu Karma Aura: +15% RM!">
-              <span>🙏 +15%</span>
-              <span className="sub-val">{Math.ceil(state.karmaAuraTimer)}s</span>
-            </div>
-          )}
-
-          {(state.karipapStock ?? 0) > 0 && (
-            <div className="hud-pill" title="Mak Cik Karipap grab-and-go counter stock (+RM 9 each)">
-              <span>🥟 ×{state.karipapStock}</span>
-            </div>
-          )}
-
-          {state.oyenAuraTimer > 0 && (
+          {activeBuffs.length === 1 && (
             <div
-              className="hud-pill oyen-pill"
-              id="hud-oyen-aura"
-              title="Kucing Oyen Purr Aura: +20% Tips & Popularity!"
+              className="hud-pill buffs-chip-btn"
+              id="hud-single-buff"
+              title={activeBuffs[0].label}
             >
-              <span>🐈 +20%</span>
-              <span className="sub-val">{Math.ceil(state.oyenAuraTimer)}s</span>
+              <span>{activeBuffs[0].shortLabel}</span>
+              {activeBuffs[0].timer && <span className="sub-val">{activeBuffs[0].timer}</span>}
             </div>
           )}
 
-          {buskerPlaying && state.busker && (
-            <div
-              className="hud-pill busker-pill"
-              title="Acoustic Busker playing! Customer impatience slowed by 50%!"
-            >
-              <span>🎸 Chill</span>
-              <span className="sub-val">{Math.ceil(state.busker.musicTimer)}s</span>
-            </div>
-          )}
-
-          {(state.viralQueueTimer ?? 0) > 0 && (
-            <div
-              className="hud-pill"
-              id="hud-viral-threads"
-              style={{
-                background: 'linear-gradient(135deg, #fdf2f8 0%, #fbcfe8 100%)',
-                borderColor: '#db2777',
-                color: '#831843',
-              }}
-              title="Viral Kat Threads! 2× Crowd Arrival & 1.5× Tips!"
-            >
-              <span>🔥 VIRAL THREADS</span>
-              <span className="sub-val">{Math.ceil(state.viralQueueTimer)}s</span>
+          {activeBuffs.length >= 2 && (
+            <div className="buffs-chip-wrap">
+              <button
+                id="btn-active-buffs"
+                className="hud-pill buffs-chip-btn"
+                onClick={() => setBuffsOpen((v) => !v)}
+                title="View all active Mamak shop buffs"
+              >
+                <span>✨ {activeBuffs.length} Buffs</span>
+                <span style={{ opacity: 0.75 }}>{buffsOpen ? '▴' : '▾'}</span>
+              </button>
+              {buffsOpen && (
+                <div className="buffs-popover" id="buffs-popover">
+                  <div className="buffs-popover-title">⚡ Active Shop Buffs</div>
+                  {activeBuffs.map((b) => (
+                    <div key={b.id} className="buff-row">
+                      <span>{b.label}</span>
+                      {b.timer && <span className="buff-row-timer">{b.timer}</span>}
+                    </div>
+                  ))}
+                </div>
+              )}
             </div>
           )}
         </div>
@@ -542,8 +617,10 @@ export function TopHud({
               Serve {state.threadsLive.served}/{state.threadsLive.target} dishes before timer ends for 2× Viral Queue &amp; +RM 220! ({Math.ceil(state.threadsLive.remaining)}s)
             </span>
           </div>
-          <div className="event-banner-progress">
+          <span className="event-timer">{Math.ceil(state.threadsLive.remaining)}s</span>
+          <div className="event-progress">
             <div
+              className="event-progress-fill"
               style={{
                 width: `${Math.max(0, Math.min(100, (state.threadsLive.remaining / Math.max(1, state.threadsLive.duration)) * 100))}%`,
                 background: '#f472b6',
@@ -733,6 +810,7 @@ export function TopHud({
           </div>
         )
       )}
+      {children}
     </div>
   );
 }
