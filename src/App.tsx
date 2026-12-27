@@ -38,6 +38,7 @@ import {
   activateTehTarikFever,
   boostStaffWithDrink,
   canPlaceFurnitureAt,
+  cheerWatchParty,
   claimRodaPrize,
   collectCrate,
   completeKuahOrder,
@@ -46,6 +47,7 @@ import {
   fixBlackout,
   grantXp,
   interactPeddler,
+  inventViralDish,
   packTapauOrder,
   petOyen,
   resolveDoublePark,
@@ -60,7 +62,9 @@ import {
   tipBusker,
   triggerBolaGoalCheer,
   triggerManualClean,
+  triggerPrestige,
   triggerWokHeiBoost,
+  upgradeRiderFleet,
 } from './game/simulation';
 import {
   createStaffFromCandidate,
@@ -1172,6 +1176,14 @@ export function App() {
               servePasarMalamTap(state);
               forceUi();
             }}
+            onCheerWatchParty={() => {
+              const res = cheerWatchParty(state);
+              if (res.completed) {
+                saveGameState(state);
+                showToast(`🏆 MALAYSIA JUARA!! +RM ${res.rewardRm} & Piala Juara in Storeroom!`);
+              }
+              forceUi();
+            }}
             onOpenPhoto={capturePolaroid}
             onOpenRoda={() => {
               sound.playClick();
@@ -1421,6 +1433,12 @@ export function App() {
                 showToast('🐦 Burung Murai cage hung on Kaki Lima! Customers stay calm longer!');
                 forceUi();
               }}
+              onUpgradeRiderFleet={() => {
+                const res = upgradeRiderFleet(state);
+                showToast(res.msg);
+                if (res.ok) saveGameState(state);
+                forceUi();
+              }}
             />
           ) : !cleanView ? (
             <BottomDock
@@ -1456,6 +1474,12 @@ export function App() {
                 showToast(
                   `🍱 Set Jimat updated: ${DISH_MAP[foodId]?.name} + ${DISH_MAP[drinkId]?.name}!`
                 );
+                forceUi();
+              }}
+              onInventViral={(baseDishId, toppingId, customName) => {
+                const res = inventViralDish(state, baseDishId, toppingId, customName);
+                showToast(res.msg);
+                if (res.ok) saveGameState(state);
                 forceUi();
               }}
             />
@@ -1581,6 +1605,12 @@ export function App() {
                 setSelected(null);
                 setCleanView(false);
                 setShowStartScreen(true);
+              }}
+              onPrestige={() => {
+                const res = triggerPrestige(state);
+                showToast(res.msg);
+                if (res.ok) saveGameState(state);
+                forceUi();
               }}
               onResetGame={() => {
                 sound.setRainSoundEnabled(false);

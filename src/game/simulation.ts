@@ -10,6 +10,9 @@ import {
   KUAH_CURRIES,
   MY_PLATES,
   REGULAR_CUSTOMERS,
+  RIDER_FLEET_TIERS,
+  VIRAL_TOPPINGS,
+  WATCH_PARTY_MATCHES,
   getDishPrice,
   getDishXp,
   staffXpRequired,
@@ -531,6 +534,12 @@ function updateCustomers(state: GameState, dt: number, blocked: Set<string>) {
           xpGain = Math.round(xpGain * 1.25);
         }
         const feverMult = state.feverTimer > 0 ? state.feverMultiplier : 1.0;
+        const prestigeMult = 1 + (state.prestigeLevel ?? 0) * 0.25;
+        const isViralOrder =
+          Boolean(state.viralDish) &&
+          c.dishId === state.viralDish?.baseDishId &&
+          Math.random() < 0.35;
+        const viralMult = isViralOrder ? (state.viralDish?.bonusMult ?? 1.5) : 1.0;
 
         earnings = Math.max(
           3,
@@ -545,9 +554,22 @@ function updateCustomers(state: GameState, dt: number, blocked: Set<string>) {
               gradeMult *
               oyenMult *
               festivalMult *
-              feverMult
+              feverMult *
+              prestigeMult *
+              viralMult
           )
         );
+
+        if (isViralOrder && state.viralDish) {
+          spawnFloatingText(
+            state,
+            c.x,
+            c.y,
+            `🔥 VIRAL ${state.viralDish.emoji}!`,
+            '#FDE047',
+            1.05
+          );
+        }
 
         // Mak Cik Bawang Happy Viral WhatsApp Blast!
         if (c.archetype === 'mak_cik_bawang') {
@@ -845,8 +867,9 @@ function updateStaff(state: GameState, dt: number, blocked: Set<string>) {
 
     const feverSpeed = state.feverTimer > 0 ? 1.4 : 1.0;
     const turboSpeed = s.boostTimer > 0 ? 1.45 : 1.0;
+    const prestigeSpeed = 1 + (state.prestigeLevel ?? 0) * 0.15;
     const fatigueFactor = s.stamina < 15 ? 0.55 : s.stamina < 35 ? 0.8 : 1.0;
-    const moveSpeed = 2.6 * s.speedBonus * feverSpeed * turboSpeed * fatigueFactor;
+    const moveSpeed = 2.6 * s.speedBonus * feverSpeed * turboSpeed * prestigeSpeed * fatigueFactor;
 
     if (s.state === 'idle' && s.stamina < 24) {
       const freeBench = state.furniture.find(
@@ -2287,6 +2310,163 @@ function updateV5Encounters(state: GameState, dt: number) {
       sound.playOrderPop();
     }
   }
+
+  // 17. v8 Malam Final Badminton / Harimau Malaya Watch Party!
+  if (state.watchParty) {
+    state.watchParty.remaining -= dt;
+    if (state.watchParty.remaining <= 0) {
+      state.watchParty = null;
+      state.nextWatchPartyIn = 75 + Math.random() * 25;
+    }
+  } else {
+    state.nextWatchPartyIn = (state.nextWatchPartyIn ?? 55) - dt;
+    if (state.nextWatchPartyIn <= 0 && !state.blackout && !state.pasarMalam) {
+      const m = pick(WATCH_PARTY_MATCHES);
+      state.watchParty = {
+        matchTitle: m.matchTitle,
+        emoji: m.emoji,
+        cheers: 0,
+        targetCheers: m.targetCheers,
+        remaining: m.duration,
+        duration: m.duration,
+        rewardRm: m.rewardRm,
+      };
+      sound.playGoalCheer();
+    }
+  }
+
+  // 18. v8 Permanent Rider Fleet Passive Deliveries (Kapcai -> Y15ZR -> Superbike!)
+  if ((state.riderFleetLevel ?? 0) > 0) {
+    const tier = RIDER_FLEET_TIERS.find((t) => t.level === state.riderFleetLevel);
+    if (tier) {
+      state.riderFleetTimer = (state.riderFleetTimer ?? tier.intervalSec) - dt;
+      if (state.riderFleetTimer <= 0) {
+        state.riderFleetTimer = tier.intervalSec;
+        const payout = Math.round(tier.payoutRm * (1 + (state.prestigeLevel ?? 0) * 0.25));
+        state.rm += payout;
+        state.stats.rm_earned += payout;
+        const rx = Math.max(1.2, state.gridSize * 0.25);
+        spawnFloatingText(
+          state,
+          rx,
+          state.gridSize + 0.5,
+          `${tier.emoji} Fleet Tapau +RM ${payout}`,
+          '#86EFAC',
+          1.0
+        );
+        spawnParticles(state, rx, state.gridSize + 0.5, 'coin', 4);
+      }
+    }
+  }
+}
+
+export function inventViralDish(
+  state: GameState,
+  baseDishId: string,
+  toppingId: string,
+  customName: string
+): { ok: boolean; msg: string } {
+  const base = DISH_MAP[baseDishId];
+  const top = VIRAL_TOPPINGS.find((t) => t.id === toppingId);
+  if (!base || !top) return { ok: false, msg: 'Pick a base dish & viral topping!' };
+  if (state.rm < 60) return { ok: false, msg: 'Need RM 60 to launch a Viral Dish!' };
+  const ownedIng = state.ingredients[top.ingredient] ?? 0;
+  if (ownedIng < 2) return { ok: false, msg: `Need 2× ${top.ingredient} from Pasar Pagi!` };
+
+  state.rm -= 60;
+  state.ingredients[top.ingredient] = ownedIng - 2;
+  const cleanName = customName.trim().slice(0, 32) || `${base.name} ${top.name}`;
+  state.viralDish = {
+    name: cleanName,
+    baseDishId: base.id,
+    toppingId: top.id,
+    emoji: `${base.emoji}${top.emoji}`,
+    bonusMult: 1.5,
+  };
+  const mid = Math.floor(state.gridSize / 2);
+  spawnFloatingText(state, mid, mid, `🧪 VIRAL MENU: ${cleanName}!`, '#FDE047', 1.2);
+  spawnParticles(state, mid, mid, 'sparkle', 14);
+  sound.playLevelUp();
+  return { ok: true, msg: `🔥 Launched "${cleanName}" (+50% RM Viral Bonus)!` };
+}
+
+export function cheerWatchParty(state: GameState): { completed: boolean; rewardRm: number } {
+  if (!state.watchParty) return { completed: false, rewardRm: 0 };
+  state.watchParty.cheers += 1;
+  const mid = Math.floor(state.gridSize / 2);
+  spawnFloatingText(
+    state,
+    mid + (Math.random() - 0.5) * 2.5,
+    mid,
+    state.watchParty.cheers % 2 === 0 ? '🇲🇾 MALAYSIA BOLEH!!' : '📣 SORAK PADU!!',
+    '#FACC15',
+    1.1
+  );
+  spawnParticles(state, mid, mid, 'sparkle', 5);
+  sound.playGoalCheer();
+
+  if (state.watchParty.cheers >= state.watchParty.targetCheers) {
+    const reward = Math.round(state.watchParty.rewardRm * (1 + (state.prestigeLevel ?? 0) * 0.25));
+    state.rm += reward;
+    state.stats.rm_earned += reward;
+    state.popularity = Math.min(50, state.popularity + 2.0);
+    if (state.feverTimer <= 0) {
+      state.feverMeter = Math.min(100, state.feverMeter + 25);
+    }
+    if (!state.inventory) state.inventory = {};
+    state.inventory['piala_juara'] = (state.inventory['piala_juara'] ?? 0) + 1;
+    state.watchParty = null;
+    state.nextWatchPartyIn = 85 + Math.random() * 25;
+    spawnFloatingText(state, mid, mid - 0.5, `🏆 JUARA!! +RM ${reward} & Piala!`, '#FDE047', 1.3);
+    spawnParticles(state, mid, mid, 'coin', 14);
+    sound.playLevelUp();
+    return { completed: true, rewardRm: reward };
+  }
+  return { completed: false, rewardRm: 0 };
+}
+
+export function upgradeRiderFleet(state: GameState): { ok: boolean; msg: string } {
+  const nextLv = ((state.riderFleetLevel ?? 0) + 1) as 1 | 2 | 3;
+  const tier = RIDER_FLEET_TIERS.find((t) => t.level === nextLv);
+  if (!tier) return { ok: false, msg: 'Rider Fleet is already MAX Superbike!' };
+  if (state.level < tier.unlockLevel) {
+    return { ok: false, msg: `Requires Shop Lv.${tier.unlockLevel}!` };
+  }
+  if (state.rm < tier.cost) {
+    return { ok: false, msg: `Need RM ${tier.cost} for ${tier.name}!` };
+  }
+  state.rm -= tier.cost;
+  state.riderFleetLevel = tier.level;
+  state.riderFleetTimer = 4; // quick first payout!
+  const mid = Math.floor(state.gridSize / 2);
+  spawnFloatingText(state, mid, state.gridSize, `${tier.emoji} ${tier.name} READY!`, '#86EFAC', 1.2);
+  spawnParticles(state, mid, state.gridSize, 'sparkle', 14);
+  sound.playLevelUp();
+  return { ok: true, msg: `${tier.emoji} Upgraded to ${tier.name} (+RM ${tier.payoutRm}/${tier.intervalSec}s)!` };
+}
+
+export function triggerPrestige(state: GameState): { ok: boolean; msg: string } {
+  const cur = state.prestigeLevel ?? 0;
+  if (cur >= 5) return { ok: false, msg: 'Already MAX 5★ Empayar Mamak!' };
+  if (state.level < 12) return { ok: false, msg: 'Reach Shop Lv.12 to Buka Empayar Mamak!' };
+
+  const next = cur + 1;
+  state.prestigeLevel = next;
+  state.level = 1;
+  state.xp = 0;
+  state.xpToNext = xpRequiredForLevel(1);
+  state.rm = 500 + next * 250;
+  state.customers = [];
+  if (!state.inventory) state.inventory = {};
+  state.inventory['sultan_booth'] = (state.inventory['sultan_booth'] ?? 0) + 1;
+  const mid = Math.floor(state.gridSize / 2);
+  spawnFloatingText(state, mid, mid, `👑 EMPAYAR MAMAK ${next}★!!`, '#FDE047', 1.35);
+  spawnParticles(state, mid, mid, 'coin', 18);
+  sound.playLevelUp();
+  return {
+    ok: true,
+    msg: `👑 Empayar Mamak ${next}★ unlocked! Permanent +${next * 25}% RM, +${next * 15}% Speed & free VIP Sultan Booth in Storeroom!`,
+  };
 }
 
 export function servePasarMalamTap(state: GameState): { ok: boolean; earned: number; combo: number } {

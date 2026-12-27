@@ -1807,6 +1807,38 @@ function drawFurnitureItem(
       ctx.stroke();
       break;
     }
+
+    case 'piala_juara': {
+      drawIsoBox(ctx, sx, sy + 4, 42, 21, 12, '#065F46', '#047857', '#064E3B', '#FACC15');
+      ctx.fillStyle = '#FDE047';
+      ctx.beginPath();
+      ctx.arc(sx, cy - 31, 10, 0, Math.PI);
+      ctx.fill();
+      ctx.fillRect(sx - 10, cy - 41, 20, 10);
+      ctx.fillRect(sx - 2.5, cy - 21, 5, 9);
+      ctx.fillStyle = '#EF4444';
+      ctx.fillRect(sx - 7, cy - 36, 14, 3);
+      ctx.fillStyle = '#1D4ED8';
+      ctx.fillRect(sx - 7, cy - 39, 7, 3);
+      break;
+    }
+
+    case 'sultan_booth': {
+      // Royal velvet & gold Empayar Mamak booth
+      drawIsoBox(ctx, sx, sy + 4, 62, 31, 12, '#991B1B', '#7F1D1D', '#450A0A', '#FACC15');
+      drawIsoBox(ctx, sx, sy - 8, 56, 26, 18, '#B91C1C', '#7F1D1D', '#581C87', '#FDE047');
+      // Gold crown emblem on backrest
+      ctx.fillStyle = '#FACC15';
+      ctx.beginPath();
+      ctx.moveTo(sx - 8, cy - 28);
+      ctx.lineTo(sx - 6, cy - 36);
+      ctx.lineTo(sx, cy - 31);
+      ctx.lineTo(sx + 6, cy - 36);
+      ctx.lineTo(sx + 8, cy - 28);
+      ctx.closePath();
+      ctx.fill();
+      break;
+    }
   }
   ctx.restore();
 
@@ -2396,15 +2428,16 @@ export function renderGameCanvas(
   }
 
   // 3. Back Walls + Signboard + DBKL Gred Plaque
+  const prestigePrefix = (state.prestigeLevel ?? 0) > 0 ? `👑${state.prestigeLevel}★ ` : '';
   drawBackWalls(
     ctx,
     state.gridSize,
     isFloor2 ? '#1E293B' : theme.wallTop,
     isFloor2 ? '#0F172A' : theme.wallBottom,
-    isFloor2 ? `${state.shopName} · 2F VIP` : state.shopName,
+    isFloor2 ? `${prestigePrefix}${state.shopName} · 2F VIP` : `${prestigePrefix}${state.shopName}`,
     state.hygieneGrade,
     nowSec,
-    state.feverTimer > 0,
+    state.feverTimer > 0 || (state.prestigeLevel ?? 0) > 0,
     day.isNight && !isBlackout
   );
 
@@ -3282,6 +3315,53 @@ function drawV5StreetAndFlies(
     drawDiamond(ctx, px, py - 42, 62, 30, '#F59E0B', '#FEF08A');
     const pulse = Math.sin(nowSec * 9) * 2;
     drawSpeechBubble(ctx, px, py - 68 + pulse, `🎪 TAP PASAR! ${state.pasarMalam.combo}×`);
+  }
+
+  // 9. v8 Permanent Rider Fleet Motorbikes parked outside (Kapcai -> Y15ZR -> Superbike!)
+  if ((state.riderFleetLevel ?? 0) > 0) {
+    const bikeColors = ['#16A34A', '#2563EB', '#DC2626'];
+    const count = state.riderFleetLevel;
+    for (let i = 0; i < count; i++) {
+      const bp = tileToIso(0.8 + i * 0.9, state.gridSize + 0.65);
+      const bx = bp.sx;
+      const by = bp.sy + TILE_H / 2;
+      const col = bikeColors[Math.min(2, count - 1)];
+      // Bike wheels
+      ctx.fillStyle = '#1E293B';
+      ctx.beginPath();
+      ctx.arc(bx - 7, by + 2, 4, 0, Math.PI * 2);
+      ctx.arc(bx + 7, by - 1, 4, 0, Math.PI * 2);
+      ctx.fill();
+      // Bike chassis + thermal Tapau delivery box
+      ctx.fillStyle = col;
+      drawRoundedRect(ctx, bx - 9, by - 7, 18, 7, 3);
+      ctx.fill();
+      ctx.fillStyle = '#FACC15';
+      drawRoundedRect(ctx, bx - 9, by - 14, 9, 8, 2);
+      ctx.fill();
+    }
+  }
+
+  // 10. v8 Watch Party Waving Malaysian Flags!
+  if (state.watchParty) {
+    for (let i = 0; i < 3; i++) {
+      const fp = tileToIso(1.2 + i * 2.2, state.gridSize - 0.15);
+      const fx = fp.sx;
+      const fy = fp.sy - 12 + Math.sin(nowSec * 8 + i) * 3;
+      ctx.strokeStyle = '#E2E8F0';
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.moveTo(fx, fy + 10);
+      ctx.lineTo(fx, fy - 10);
+      ctx.stroke();
+      ctx.fillStyle = '#DC2626';
+      ctx.fillRect(fx, fy - 10, 14, 8);
+      ctx.fillStyle = '#FFFFFF';
+      ctx.fillRect(fx, fy - 8, 14, 2);
+      ctx.fillRect(fx, fy - 4, 14, 2);
+      ctx.fillStyle = '#1D4ED8';
+      ctx.fillRect(fx, fy - 10, 6, 4.5);
+    }
   }
 
   ctx.restore();

@@ -14,6 +14,7 @@ interface SettingsModalProps {
   onRestoreSave: (codeInput: string) => Promise<{ ok: boolean; msg: string }>;
   onManualSave: () => void;
   onOpenStartScreen: () => void;
+  onPrestige: () => void;
   onResetGame: () => void;
 }
 
@@ -27,10 +28,12 @@ export function SettingsModal({
   onRestoreSave,
   onManualSave,
   onOpenStartScreen,
+  onPrestige,
   onResetGame,
 }: SettingsModalProps) {
   const [nameInput, setNameInput] = useState(state.shopName);
   const [confirmReset, setConfirmReset] = useState(false);
+  const [confirmPrestige, setConfirmPrestige] = useState(false);
   const [cloudCode, setCloudCode] = useState<string | null>(() => getSavedCloudCode());
   const [restoreInput, setRestoreInput] = useState('');
   const [transferMsg, setTransferMsg] = useState<string | null>(null);
@@ -285,6 +288,62 @@ export function SettingsModal({
             {transferMsg && (
               <div style={{ fontSize: 11.5, fontWeight: 700, color: '#1f6f5f', marginTop: 2 }}>
                 {transferMsg}
+              </div>
+            )}
+          </div>
+
+          {/* Empayar Mamak Franchise Prestige Mode */}
+          <div
+            className="item-card"
+            id="settings-prestige-card"
+            style={{
+              background: 'linear-gradient(135deg, #fffbeb 0%, #fef08a 100%)',
+              borderColor: '#d97706',
+            }}
+          >
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
+              <div className="item-name">
+                👑 Buka Empayar Mamak ({state.prestigeLevel ?? 0}★ / 5★ Prestige)
+              </div>
+              {(state.prestigeLevel ?? 0) > 0 && (
+                <span className="mini-chip good">
+                  +{(state.prestigeLevel ?? 0) * 25}% RM · +{(state.prestigeLevel ?? 0) * 15}% Speed
+                </span>
+              )}
+            </div>
+            <div style={{ fontSize: 12, color: '#78350f' }}>
+              At <strong>Lv.12+</strong>, Franchise into a higher Star Empire! Keeps all Dishes, Branches, Mascots &amp; Rider Fleet, grants permanent <strong>+25% RM &amp; +15% Speed</strong>, a <strong>Golden Signboard</strong>, and a free <strong>👑 VIP Sultan Booth</strong>!
+            </div>
+            {(state.prestigeLevel ?? 0) >= 5 ? (
+              <span className="mini-chip good">👑 MAX 5★ EMPAYAR MAMAK LEGEND!</span>
+            ) : !confirmPrestige ? (
+              <button
+                id="btn-prestige-shop"
+                className="btn btn-warm btn-sm"
+                disabled={state.level < 12}
+                onClick={() => setConfirmPrestige(true)}
+              >
+                {state.level < 12
+                  ? `🔒 Requires Shop Lv.12 (Current: Lv.${state.level})`
+                  : `👑 Buka Empayar ${(state.prestigeLevel ?? 0) + 1}★!`}
+              </button>
+            ) : (
+              <div style={{ display: 'flex', gap: 6 }}>
+                <button
+                  id="btn-confirm-prestige"
+                  className="btn btn-warm btn-sm"
+                  style={{ flex: 1 }}
+                  onClick={() => {
+                    setConfirmPrestige(false);
+                    onPrestige();
+                    onClose();
+                  }}
+                >
+                  ✅ Confirm Franchise (Reset Lv→1, Keep Unlocks!)
+                </button>
+                <button className="btn btn-ghost btn-sm" onClick={() => setConfirmPrestige(false)}>
+                  Cancel
+                </button>
               </div>
             )}
           </div>

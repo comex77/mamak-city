@@ -5,6 +5,7 @@ import {
   DISHES,
   DISH_MAP,
   INGREDIENTS,
+  VIRAL_TOPPINGS,
   getDishPrice,
   getDishUpgradeCost,
   getDishXp,
@@ -18,6 +19,7 @@ interface MenuModalProps {
   onUnlockDish: (dishId: string) => void;
   onUpgradeDish: (dishId: string) => void;
   onSetCombo: (foodId: string, drinkId: string) => void;
+  onInventViral: (baseDishId: string, toppingId: string, name: string) => void;
 }
 
 const CATEGORIES: DishCategory[] = ['starter', 'main', 'dessert', 'drink'];
@@ -29,8 +31,12 @@ export function MenuModal({
   onUnlockDish,
   onUpgradeDish,
   onSetCombo,
+  onInventViral,
 }: MenuModalProps) {
   const [selectedCat, setSelectedCat] = useState<DishCategory>('main');
+  const [viralBase, setViralBase] = useState<string>(state.activeMenu.main || 'nasi_lemak');
+  const [viralTop, setViralTop] = useState<string>(VIRAL_TOPPINGS[0].id);
+  const [viralName, setViralName] = useState<string>('');
 
   const categoryDishes = DISHES.filter((d) => d.category === selectedCat);
   const activeFoods = [state.activeMenu.starter, state.activeMenu.main, state.activeMenu.dessert]
@@ -44,6 +50,11 @@ export function MenuModal({
       getDishPrice(comboDrink.id, state.dishLevels[comboDrink.id] ?? 1)) *
       1.35
   );
+
+  const selectedTopObj = VIRAL_TOPPINGS.find((t) => t.id === viralTop) ?? VIRAL_TOPPINGS[0];
+  const selectedBaseObj = DISH_MAP[viralBase] ?? comboFood;
+  const ingOwned = state.ingredients[selectedTopObj.ingredient] ?? 0;
+  const canInventViral = state.rm >= 60 && ingOwned >= 2;
 
   return (
     <div className="modal-backdrop" onClick={onClose}>
@@ -110,6 +121,98 @@ export function MenuModal({
                   {f.emoji} {f.name.split(' ')[0]} + {activeDrink.emoji}
                 </button>
               ))}
+            </div>
+          </div>
+
+          {/* Makmal Resipi Viral (Custom Secret Menu Lab) */}
+          <div
+            className="item-card"
+            id="viral-menu-lab"
+            style={{
+              background: 'linear-gradient(135deg, #fff7ed 0%, #fef3c7 100%)',
+              borderColor: '#f59e0b',
+              gap: 8,
+            }}
+          >
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 6 }}>
+              <div className="item-name">🧪 Makmal Resipi Viral (+50% RM Secret Menu)</div>
+              {state.viralDish && (
+                <span className="mini-chip good">
+                  🔥 Active: {state.viralDish.emoji} {state.viralDish.name}
+                </span>
+              )}
+            </div>
+            <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center' }}>
+              <select
+                aria-label="Viral base dish"
+                value={viralBase}
+                onChange={(e) => setViralBase(e.target.value)}
+                style={{
+                  padding: '6px 8px',
+                  borderRadius: 10,
+                  border: '2px solid #d9b88c',
+                  background: '#fffdf7',
+                  fontWeight: 700,
+                  fontSize: 12,
+                }}
+              >
+                {Object.values(state.activeMenu).map((id) => {
+                  const d = DISH_MAP[id];
+                  if (!d) return null;
+                  return (
+                    <option key={id} value={id}>
+                      {d.emoji} {d.name}
+                    </option>
+                  );
+                })}
+              </select>
+              <select
+                aria-label="Viral topping"
+                value={viralTop}
+                onChange={(e) => setViralTop(e.target.value)}
+                style={{
+                  padding: '6px 8px',
+                  borderRadius: 10,
+                  border: '2px solid #d9b88c',
+                  background: '#fffdf7',
+                  fontWeight: 700,
+                  fontSize: 12,
+                }}
+              >
+                {VIRAL_TOPPINGS.map((t) => (
+                  <option key={t.id} value={t.id}>
+                    {t.emoji} {t.name} (2× {INGREDIENTS[t.ingredient]?.name})
+                  </option>
+                ))}
+              </select>
+              <input
+                type="text"
+                maxLength={32}
+                value={viralName}
+                onChange={(e) => setViralName(e.target.value)}
+                placeholder={`${selectedBaseObj.name} ${selectedTopObj.name}`}
+                style={{
+                  flex: 1,
+                  minWidth: 140,
+                  padding: '6px 10px',
+                  borderRadius: 10,
+                  border: '2px solid #d9b88c',
+                  background: '#fffdf7',
+                  fontWeight: 700,
+                  fontSize: 12,
+                }}
+              />
+              <button
+                id="btn-invent-viral"
+                className="btn btn-warm btn-sm"
+                disabled={!canInventViral}
+                onClick={() => {
+                  onInventViral(viralBase, viralTop, viralName);
+                  setViralName('');
+                }}
+              >
+                🧪 Launch (RM 60 + 2× {INGREDIENTS[selectedTopObj.ingredient]?.emoji})
+              </button>
             </div>
           </div>
 

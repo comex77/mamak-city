@@ -874,6 +874,30 @@ export const FURNITURE: FurnitureDef[] = [
     description: 'Champion trophy won by defeating Kopi Hipster RM 28 in Perang Mamak!',
     badge: '+10★ Pop',
   },
+  {
+    id: 'piala_juara',
+    name: 'Piala Juara Malaysia',
+    malaySub: 'Watch Party Champion Cup',
+    category: 'decor',
+    cost: 760,
+    unlockLevel: 7,
+    popularity: 9.0,
+    walkable: false,
+    description: 'Gold badminton & football champion cup — won free from Watch Party Finals!',
+    badge: '+9.0★ Pop',
+  },
+  {
+    id: 'sultan_booth',
+    name: 'VIP Sultan Booth',
+    malaySub: 'Empayar Mamak Royal Lounge',
+    category: 'decor',
+    cost: 1200,
+    unlockLevel: 10,
+    popularity: 11.5,
+    walkable: false,
+    description: 'Gold-trimmed royal velvet Mamak booth — gifted free when you Prestige!',
+    badge: '+11.5★ Pop',
+  },
 ];
 
 export const FURNITURE_MAP: Record<string, FurnitureDef> = Object.fromEntries(
@@ -1590,4 +1614,69 @@ export const CATERING_CONTRACTS = [
   { client: 'Kenduri Kahwin Taman', emoji: '💍', target: 9, duration: 70, rewardRm: 880 },
   { client: 'Bank Negara Breakfast', emoji: '🏦', target: 7, duration: 60, rewardRm: 640 },
   { client: 'Universiti Malaya Supper', emoji: '🎓', target: 10, duration: 75, rewardRm: 1050 },
+];
+
+export const VIRAL_TOPPINGS: Array<{
+  id: string;
+  name: string;
+  emoji: string;
+  ingredient: IngredientId;
+  tagline: string;
+}> = [
+  { id: 'cheese_leleh', name: 'Cheese Leleh', emoji: '🧀', ingredient: 'santan', tagline: 'Melted cheddar waterfall!' },
+  { id: 'sambal_petai', name: 'Sambal Petai', emoji: '🌶️', ingredient: 'sambal', tagline: 'Fiery kampung kick!' },
+  { id: 'telur_masin', name: 'Telur Masin', emoji: '🥚', ingredient: 'ayam_rempah', tagline: 'Rich golden salted egg!' },
+  { id: 'milo_tabur', name: 'Milo Tabur Kaw', emoji: '🍫', ingredient: 'gula_melaka', tagline: 'Mountain of choco malt!' },
+];
+
+export const WATCH_PARTY_MATCHES = [
+  { matchTitle: 'Thomas Cup Final: MAS vs INA', emoji: '🏸', targetCheers: 12, duration: 28, rewardRm: 420 },
+  { matchTitle: 'Piala AFF Final: Harimau Malaya', emoji: '⚽', targetCheers: 14, duration: 30, rewardRm: 480 },
+  { matchTitle: 'Olympic Badminton Final: MAS Gold!', emoji: '🥇', targetCheers: 15, duration: 30, rewardRm: 520 },
+];
+
+export const RIDER_FLEET_TIERS: Array<{
+  level: 1 | 2 | 3;
+  name: string;
+  emoji: string;
+  cost: number;
+  unlockLevel: number;
+  payoutRm: number;
+  intervalSec: number;
+  color: string;
+  desc: string;
+}> = [
+  {
+    level: 1,
+    name: 'Kapcai EX5 Fleet',
+    emoji: '🛵',
+    cost: 260,
+    unlockLevel: 3,
+    payoutRm: 38,
+    intervalSec: 20,
+    color: '#16A34A',
+    desc: '1 parked delivery kapcai auto-delivers Tapau for +RM 38 every 20s!',
+  },
+  {
+    level: 2,
+    name: 'Y15ZR Ysuku Squad',
+    emoji: '🏍️',
+    cost: 480,
+    unlockLevel: 5,
+    payoutRm: 78,
+    intervalSec: 18,
+    color: '#2563EB',
+    desc: '2 parked Ysuku bikes auto-deliver Tapau for +RM 78 every 18s!',
+  },
+  {
+    level: 3,
+    name: 'Superbike Express',
+    emoji: '🏁',
+    cost: 820,
+    unlockLevel: 8,
+    payoutRm: 140,
+    intervalSec: 16,
+    color: '#DC2626',
+    desc: '3 parked superbikes auto-deliver VIP Tapau for +RM 140 every 16s!',
+  },
 ];

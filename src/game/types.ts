@@ -539,6 +539,13 @@ export interface GameState {
   tompokX: number;
   tompokY: number;
   muraiAdopted: boolean;
+  // v8 Viral Menu Lab, Watch Party, Rider Fleet & Prestige Empayar Mamak
+  viralDish: ViralDish | null;
+  watchParty: WatchPartyState | null;
+  nextWatchPartyIn: number;
+  riderFleetLevel: 0 | 1 | 2 | 3;
+  riderFleetTimer: number;
+  prestigeLevel: number;
   activeMenu: Record<DishCategory, string>;
   unlockedDishes: string[];
   dishLevels: Record<string, number>; // dishId -> 1..10
@@ -580,3 +587,21 @@ export type SelectedEntity =
   | { kind: 'busker' }
   | { kind: 'peddler' }
   | null;
+
+export interface ViralDish {
+  name: string;
+  baseDishId: string;
+  toppingId: string;
+  emoji: string;
+  bonusMult: number;
+}
+
+export interface WatchPartyState {
+  matchTitle: string;
+  emoji: string;
+  cheers: number;
+  targetCheers: number;
+  remaining: number;
+  duration: number;
+  rewardRm: number;
+}

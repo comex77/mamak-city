@@ -34,6 +34,7 @@ interface TopHudProps {
   onOpenRotiShow: () => void;
   onOpenKuahOrder: () => void;
   onServePasarMalam: () => void;
+  onCheerWatchParty: () => void;
   onOpenPhoto: () => void;
   onOpenRoda: () => void;
   onToggleFloor: () => void;
@@ -58,6 +59,7 @@ export function TopHud({
   onOpenRotiShow,
   onOpenKuahOrder,
   onServePasarMalam,
+  onCheerWatchParty,
   onOpenPhoto,
   onOpenRoda,
   onToggleFloor,
@@ -121,6 +123,21 @@ export function TopHud({
           <div className="hud-pill rm-pill" id="hud-rm">
             <span>💰 RM {state.rm.toLocaleString()}</span>
           </div>
+
+          {(state.prestigeLevel ?? 0) > 0 && (
+            <div
+              className="hud-pill"
+              id="hud-prestige"
+              style={{
+                background: 'linear-gradient(135deg, #fef08a 0%, #f59e0b 100%)',
+                borderColor: '#b45309',
+                color: '#451a03',
+              }}
+              title={`Empayar Mamak ${state.prestigeLevel}★: +${state.prestigeLevel * 25}% RM & +${state.prestigeLevel * 15}% Speed!`}
+            >
+              <span>👑 {state.prestigeLevel}★</span>
+            </div>
+          )}
 
           <div className="hud-pill" id="hud-popularity" title="Shop Popularity Rating (max 50★)">
             <Star size={15} fill="#f0b429" color="#b0760c" />
@@ -522,6 +539,37 @@ export function TopHud({
               style={{
                 width: `${Math.max(0, Math.min(100, (state.pasarMalam.remaining / 32) * 100))}%`,
                 background: '#fbbf24',
+              }}
+            />
+          </div>
+        </div>
+      ) : state.watchParty ? (
+        <div
+          className="event-banner has-progress"
+          id="watch-party-banner"
+          style={{ borderColor: '#facc15', background: 'rgba(20, 83, 45, 0.94)' }}
+        >
+          <span className="event-banner-emoji">{state.watchParty.emoji}</span>
+          <div className="event-banner-text">
+            <strong>
+              WATCH PARTY: {state.watchParty.matchTitle} ({state.watchParty.cheers}/
+              {state.watchParty.targetCheers})
+            </strong>
+            <span>Tap SORAK!! to cheer Malaysia &amp; win +RM {state.watchParty.rewardRm} + Piala Juara!</span>
+          </div>
+          <button
+            id="btn-cheer-watchparty"
+            className="btn btn-warm btn-sm"
+            onClick={onCheerWatchParty}
+          >
+            📣 SORAK!! ({Math.ceil(state.watchParty.remaining)}s)
+          </button>
+          <div className="event-progress">
+            <div
+              className="event-progress-fill"
+              style={{
+                width: `${Math.max(0, Math.min(100, (state.watchParty.remaining / Math.max(1, state.watchParty.duration)) * 100))}%`,
+                background: '#facc15',
               }}
             />
           </div>

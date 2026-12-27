@@ -1,6 +1,12 @@
 import { RotateCw, X } from 'lucide-react';
 import { useState } from 'react';
-import { EXPANSION_TIERS, FLOOR_THEMES, FURNITURE, FURNITURE_MAP } from '../game/data';
+import {
+  EXPANSION_TIERS,
+  FLOOR_THEMES,
+  FURNITURE,
+  FURNITURE_MAP,
+  RIDER_FLEET_TIERS,
+} from '../game/data';
 import type { BuildModeState, FloorThemeId, FurnitureCategory, GameState } from '../game/types';
 
 interface ShopDrawerProps {
@@ -16,6 +22,7 @@ interface ShopDrawerProps {
   onUnlockFloor2: () => void;
   onAdoptTompok: () => void;
   onAdoptMurai: () => void;
+  onUpgradeRiderFleet: () => void;
 }
 
 type BuildTab = FurnitureCategory | 'storage' | 'floor' | 'expand';
@@ -43,6 +50,7 @@ export function ShopDrawer({
   onUnlockFloor2,
   onAdoptTompok,
   onAdoptMurai,
+  onUpgradeRiderFleet,
 }: ShopDrawerProps) {
   const [tab, setTab] = useState<BuildTab>('decor');
 
@@ -261,6 +269,47 @@ export function ShopDrawer({
               <span className="pop-tag">Calm Aura</span>
             </div>
           </button>
+
+          {/* Permanent Rider Fleet (Kapcai -> Y15ZR -> Superbike) */}
+          {(() => {
+            const curLv = state.riderFleetLevel ?? 0;
+            const nextTier = RIDER_FLEET_TIERS.find((t) => t.level === curLv + 1);
+            const curTier = RIDER_FLEET_TIERS.find((t) => t.level === curLv);
+            const isMax = !nextTier;
+            const locked = !isMax && (state.level < nextTier.unlockLevel || state.rm < nextTier.cost);
+            return (
+              <button
+                id="btn-upgrade-fleet"
+                className={`build-card ${isMax ? 'selected' : ''} ${locked ? 'locked' : ''}`}
+                disabled={isMax || locked}
+                onClick={onUpgradeRiderFleet}
+                style={{ minWidth: 200, maxWidth: 225 }}
+              >
+                <div className="build-card-top">
+                  <div className="build-card-title">
+                    {isMax
+                      ? `🏁 ${curTier?.name}`
+                      : `${nextTier.emoji} ${nextTier.name}`}
+                  </div>
+                </div>
+                <div className="build-card-sub">
+                  {isMax
+                    ? `MAX Fleet! Earning +RM ${curTier?.payoutRm} every ${curTier?.intervalSec}s automatically!`
+                    : nextTier.desc}
+                </div>
+                <div className="build-card-foot">
+                  <span className="price-tag">
+                    {isMax
+                      ? '✅ MAX Fleet'
+                      : state.level < nextTier.unlockLevel
+                        ? `Lv.${nextTier.unlockLevel}`
+                        : `RM ${nextTier.cost}`}
+                  </span>
+                  <span className="pop-tag">Auto Tapau</span>
+                </div>
+              </button>
+            );
+          })()}
 
           {EXPANSION_TIERS.map((tier) => {
             const owned = state.gridSize >= tier.size;
