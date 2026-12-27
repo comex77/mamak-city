@@ -125,6 +125,9 @@ export function App() {
   const [offlineSummary, setOfflineSummary] = useState<OfflineSummary | null>(
     initialRef.current.offline
   );
+  const miniGamePauseRef = useRef<boolean>(false);
+  miniGamePauseRef.current =
+    showTehTarikGame || showRotiGame || showKuahGame || Boolean(offlineSummary);
   const [selected, setSelected] = useState<SelectedEntity>(null);
   const [toast, setToast] = useState<string | null>(null);
   const toastTimerRef = useRef<number | null>(null);
@@ -192,7 +195,7 @@ export function App() {
       lastTime = now;
 
       if (!showStartRef.current) {
-        if (!isPausedRef.current && !buildModeRef.current.active) {
+        if (!isPausedRef.current && !buildModeRef.current.active && !miniGamePauseRef.current) {
           stepSimulation(stateRef.current, dt);
         } else {
           stepVisualEffects(stateRef.current, dt);
@@ -1046,6 +1049,10 @@ export function App() {
   const handleStartNewGame = (shopName: string, preset: StarterPresetId) => {
     const fresh = resetSavedGame({ shopName, preset });
     stateRef.current = fresh;
+    sound.muted = fresh.muted;
+    sound.setRainSoundEnabled(false);
+    sound.setAmbienceEnabled(false);
+    sound.setMusicEnabled(false);
     saveGameState(fresh);
     setHasSave(true);
     setOfflineSummary(null);
@@ -1076,6 +1083,10 @@ export function App() {
       return { ok: false, msg: res.error };
     }
     stateRef.current = res.state;
+    sound.muted = res.state.muted;
+    sound.setRainSoundEnabled(false);
+    sound.setAmbienceEnabled(res.state.ambienceOn && !res.state.muted);
+    sound.setMusicEnabled(res.state.musicOn && !res.state.muted);
     setHasSave(true);
     setOfflineSummary(null);
     setActiveModal('none');
@@ -1266,6 +1277,8 @@ export function App() {
           {/* First-time player contextual onboarding hint (for new visitors) */}
           {!cleanView &&
             !hintDismissed &&
+            !state.tapauOrder &&
+            !selected &&
             state.stats.dishes_served < 8 &&
             !buildMode.active &&
             activeModal === 'none' && (
