@@ -485,6 +485,10 @@ export function App() {
         if (state.inventory[defId] <= 0) delete state.inventory[defId];
       } else {
         state.rm -= def.cost;
+        if (defId === 'buffet_counter' && (state.buffetStock ?? 0) <= 0) {
+          state.buffetStock = 8;
+          state.buffetTimer = 10;
+        }
       }
 
       state.stats.furniture_placed += 1;
@@ -888,6 +892,32 @@ export function App() {
           if (t) {
             if (t.occupiedBy === c.uid) t.occupiedBy = null;
             if (t.reservedBy === c.uid) t.reservedBy = null;
+          }
+        }
+        if (c.tableUid) {
+          const tbl = s.furniture.find((f) => f.uid === c.tableUid);
+          if (tbl) tbl.servedDishId = null;
+        }
+        for (const f of s.furniture) {
+          if (f.cookingOrderId === c.uid) {
+            f.cookingOrderId = null;
+            f.cookProgress = 0;
+            f.occupiedBy = null;
+            f.reservedBy = null;
+          }
+          if (f.readyForCustomerId === c.uid) {
+            f.readyForCustomerId = null;
+            f.readyDishId = null;
+            f.reservedBy = null;
+          }
+        }
+        for (const st of s.staff) {
+          if (st.carryingForCustomerId === c.uid) {
+            st.state = 'idle';
+            st.path = [];
+            st.targetUid = null;
+            st.carryingDishId = null;
+            st.carryingForCustomerId = null;
           }
         }
         c.seatUid = null;

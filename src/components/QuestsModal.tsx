@@ -1,6 +1,8 @@
 import { CheckCircle2, X } from 'lucide-react';
 import { useState } from 'react';
 import { INGREDIENTS, QUESTS } from '../game/data';
+import { getLocalDateKey } from '../game/simulation';
+import { createFreshDailyChallenges } from '../game/storage';
 import type { GameState, IngredientId } from '../game/types';
 
 interface QuestsModalProps {
@@ -19,10 +21,14 @@ export function QuestsModal({
   onClaimDailyChest,
 }: QuestsModalProps) {
   const [tab, setTab] = useState<'daily' | 'milestones'>('daily');
-  const daily = state.dailyChallenges;
-  const dailyTasks = daily?.tasks ?? [];
+  const today = getLocalDateKey();
+  const daily =
+    state.dailyChallenges && state.dailyChallenges.date === today
+      ? state.dailyChallenges
+      : createFreshDailyChallenges();
+  const dailyTasks = daily.tasks;
   const allDailyDone = dailyTasks.length > 0 && dailyTasks.every((t) => t.progress >= t.target);
-  const chestClaimed = Boolean(daily?.chestClaimed);
+  const chestClaimed = Boolean(daily.chestClaimed);
 
   return (
     <div className="modal-backdrop" onClick={onClose}>

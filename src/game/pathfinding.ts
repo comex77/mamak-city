@@ -180,6 +180,7 @@ export function isAllowedOnKakiLima(defId: string): boolean {
     defId === 'neon_sign' ||
     defId === 'staff_bench' ||
     defId === 'air_balang' ||
-    defId === 'congkak_corner'
+    defId === 'congkak_corner' ||
+    defId === 'radio_mamak'
   );
 }

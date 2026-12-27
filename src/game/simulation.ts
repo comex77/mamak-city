@@ -1783,6 +1783,9 @@ export function stepSimulation(state: GameState, rawDt: number) {
   if ((state.viralQueueTimer ?? 0) > 0) {
     state.viralQueueTimer = Math.max(0, (state.viralQueueTimer ?? 0) - dt);
   }
+  if (!state.dailyChallenges || state.dailyChallenges.date !== getLocalDateKey()) {
+    state.dailyChallenges = createFreshDailyChallenges();
+  }
 
   const blocked = buildBlockedSet(state.furniture);
 
@@ -2447,26 +2450,33 @@ function updateV5Encounters(state: GameState, dt: number) {
     }
   }
 
-  // 20. v9 Kaunter Lauk Campur (Self-Serve Nasi Kandar Buffet)
-  const buffetCounters = state.furniture.filter((f) => f.defId === 'buffet_counter');
-  if (buffetCounters.length > 0 && (state.buffetStock ?? 0) > 0) {
-    state.buffetTimer = (state.buffetTimer ?? 10) - dt * buffetCounters.length;
+  // 20. v9 Kaunter Lauk Campur (Self-Serve Nasi Kandar Buffet — works on both 1F and 2F!)
+  const buffet1F = state.furniture.filter((f) => f.defId === 'buffet_counter');
+  const buffet2F = (state.furnitureFloor2 ?? []).filter((f) => f.defId === 'buffet_counter');
+  const buffetCount = buffet1F.length + buffet2F.length;
+  if (buffetCount > 0 && (state.buffetStock ?? 0) > 0) {
+    state.buffetTimer = (state.buffetTimer ?? 10) - dt * buffetCount;
     if (state.buffetTimer <= 0) {
       state.buffetTimer = 10;
       state.buffetStock = Math.max(0, (state.buffetStock ?? 0) - 1);
       const payout = Math.round(24 * (1 + (state.prestigeLevel ?? 0) * 0.25));
       state.rm += payout;
       state.stats.rm_earned += payout;
-      const counter = buffetCounters[0];
-      spawnFloatingText(
-        state,
-        counter.tx,
-        counter.ty,
-        `🍛 Lauk Campur +RM ${payout}`,
-        '#FBBF24',
-        1.05
-      );
-      spawnParticles(state, counter.tx, counter.ty, 'coin', 4);
+      const visibleCounter =
+        state.activeFloor === 2 && state.floor2Unlocked
+          ? (buffet2F[0] ?? buffet1F[0])
+          : (buffet1F[0] ?? buffet2F[0]);
+      if (visibleCounter) {
+        spawnFloatingText(
+          state,
+          visibleCounter.tx,
+          visibleCounter.ty,
+          `🍛 Lauk Campur +RM ${payout}`,
+          '#FBBF24',
+          1.05
+        );
+        spawnParticles(state, visibleCounter.tx, visibleCounter.ty, 'coin', 4);
+      }
       sound.playCash();
     }
   }
@@ -2569,6 +2579,39 @@ export function triggerPrestige(state: GameState): { ok: boolean; msg: string } 
   state.xpToNext = xpRequiredForLevel(1);
   state.rm = 500 + next * 250;
   state.customers = [];
+  state.flies = [];
+  state.threadsLive = null;
+  state.viralQueueTimer = 0;
+  state.watchParty = null;
+  state.pasarMalam = null;
+  state.catering = null;
+  state.convoy = null;
+  state.rivalBattle = null;
+  state.doublePark = null;
+  state.rotiShow = null;
+  state.kuahOrder = null;
+  state.tapauOrder = null;
+  for (const f of state.furniture) {
+    f.occupiedBy = null;
+    f.reservedBy = null;
+    f.cookingOrderId = null;
+    f.cookProgress = 0;
+    f.readyDishId = null;
+    f.readyForCustomerId = null;
+    f.servedDishId = null;
+    f.billReady = false;
+    f.billAmount = 0;
+    f.billTimer = 0;
+  }
+  for (const s of state.staff) {
+    s.state = 'idle';
+    s.path = [];
+    s.targetUid = null;
+    s.carryingDishId = null;
+    s.carryingForCustomerId = null;
+    s.bubbleText = null;
+    s.bubbleTimer = 0;
+  }
   if (!state.inventory) state.inventory = {};
   state.inventory['sultan_booth'] = (state.inventory['sultan_booth'] ?? 0) + 1;
   const mid = Math.floor(state.gridSize / 2);
@@ -2806,7 +2849,10 @@ export function completeKuahOrder(state: GameState, matched: number): number {
 }
 
 export function refillBuffetCounter(state: GameState): { ok: boolean; msg: string } {
-  const counter = state.furniture.find((f) => f.defId === 'buffet_counter');
+  const c1 = state.furniture.find((f) => f.defId === 'buffet_counter');
+  const c2 = (state.furnitureFloor2 ?? []).find((f) => f.defId === 'buffet_counter');
+  const counter =
+    state.activeFloor === 2 && state.floor2Unlocked ? (c2 ?? c1) : (c1 ?? c2);
   if (!counter) return { ok: false, msg: 'Place a Kaunter Lauk Campur first!' };
   if ((state.buffetStock ?? 0) >= 8) return { ok: false, msg: 'Lauk trays are already full (8/8)!' };
   if (state.rm < 35) return { ok: false, msg: 'Need RM 35 to refill Lauk Campur trays!' };

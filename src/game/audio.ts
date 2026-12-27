@@ -327,7 +327,7 @@ class SoundEngine {
 
   public setMusicEnabled(enabled: boolean) {
     if (typeof window === 'undefined') return;
-    if (!enabled) {
+    if (!enabled || this.muted) {
       if (this.musicInterval !== null) {
         window.clearInterval(this.musicInterval);
         this.musicInterval = null;
@@ -336,7 +336,7 @@ class SoundEngine {
     }
     if (this.musicInterval !== null) return;
 
-    const stationCfg = {
+    const stations = {
       lofi: {
         chords: [
           [261.63, 329.63, 392.0, 493.88],
@@ -373,7 +373,8 @@ class SoundEngine {
         melWave: 'sine' as OscillatorType,
         intervalMs: 1380,
       },
-    }[this.musicStation];
+    };
+    const stationCfg = stations[this.musicStation] ?? stations.lofi;
 
     const playBar = () => {
       if (this.muted) return;

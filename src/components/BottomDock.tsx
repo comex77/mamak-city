@@ -1,5 +1,6 @@
 import { QUESTS } from '../game/data';
 import { tr } from '../game/i18n';
+import { getLocalDateKey } from '../game/simulation';
 import type { ActiveModal, GameState } from '../game/types';
 
 interface BottomDockProps {
@@ -17,10 +18,12 @@ export function BottomDock({
   onOpenModal,
   onToggleBuild,
 }: BottomDockProps) {
-  const dailyTasks = state.dailyChallenges?.tasks ?? [];
+  const isTodayDaily = state.dailyChallenges?.date === getLocalDateKey();
+  const dailyTasks = isTodayDaily ? (state.dailyChallenges?.tasks ?? []) : [];
   const claimableDaily =
     dailyTasks.filter((t) => !t.claimed && t.progress >= t.target).length +
-    (!state.dailyChallenges?.chestClaimed &&
+    (isTodayDaily &&
+    !state.dailyChallenges?.chestClaimed &&
     dailyTasks.length > 0 &&
     dailyTasks.every((t) => t.progress >= t.target)
       ? 1
