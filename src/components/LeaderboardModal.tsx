@@ -1,5 +1,5 @@
 import { Copy, Swords, Trophy, X } from 'lucide-react';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { BRANCH_MAP, LEADERBOARD_RIVALS } from '../game/data';
 import type { GameState } from '../game/types';
 
@@ -15,7 +15,14 @@ export function LeaderboardModal({
   onClose,
 }: LeaderboardModalProps) {
   const [copied, setCopied] = useState(false);
-  const branch = BRANCH_MAP[state.activeBranch ?? 'kl'];
+  const copyTimerRef = useRef<number | null>(null);
+  const branch = BRANCH_MAP[state.activeBranch ?? 'kl'] ?? BRANCH_MAP.kl;
+
+  useEffect(() => {
+    return () => {
+      if (copyTimerRef.current !== null) window.clearTimeout(copyTimerRef.current);
+    };
+  }, []);
 
   // Deterministic shareable shop badge ID (distinct from MAMAK-XXXXXX Cloud Save codes)
   const hash = Math.abs(
@@ -59,7 +66,8 @@ export function LeaderboardModal({
       document.body.removeChild(ta);
     }
     setCopied(true);
-    window.setTimeout(() => setCopied(false), 2000);
+    if (copyTimerRef.current !== null) window.clearTimeout(copyTimerRef.current);
+    copyTimerRef.current = window.setTimeout(() => setCopied(false), 2000);
   };
 
   return (

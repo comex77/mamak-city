@@ -115,37 +115,8 @@ export function TopHud({
     }
   }, [state.rm]);
 
-  if (cleanView) {
-    return (
-      <div className="clean-view-bar">
-        <button
-          id="btn-exit-clean-view"
-          className="icon-btn clean-view-exit"
-          onClick={onToggleCleanView}
-          title="Show HUD"
-        >
-          <Eye size={16} />
-          <span>Show HUD</span>
-        </button>
-      </div>
-    );
-  }
-
-  const xpPct = Math.min(100, Math.round((state.xp / Math.max(1, state.xpToNext)) * 100));
-  const feverReady = state.feverMeter >= 100 && state.feverTimer <= 0;
-  const feverActive = state.feverTimer > 0;
-  const day = getDayPhaseInfo(state.timeOfDay);
-  const inspWarning = state.inspector?.phase === 'warning';
   const buskerPlaying = Boolean(state.busker && state.busker.musicTimer > 0);
-  const festival =
-    state.activeFestival && state.activeFestival !== 'none'
-      ? FESTIVAL_MAP[state.activeFestival]
-      : null;
-  const branch =
-    state.activeBranch && state.activeBranch !== 'kl' ? BRANCH_MAP[state.activeBranch] : null;
-  const today = getLocalDateKey();
-  const spinAvailable = state.lastSpinDate !== today;
-  const lang = state.language;
+  const radioInfo = RADIO_STATIONS.find((r) => r.id === (state.radioStation ?? 'lofi'));
 
   // Compact Active Buffs aggregator (declutters Top HUD when multiple buffs stack)
   const activeBuffs: Array<{
@@ -208,7 +179,6 @@ export function TopHud({
       timer: `${Math.ceil(state.busker.musicTimer)}s`,
     });
   }
-  const radioInfo = RADIO_STATIONS.find((r) => r.id === (state.radioStation ?? 'lofi'));
   if (radioInfo && state.musicOn && !state.muted) {
     activeBuffs.push({
       id: 'radio',
@@ -216,6 +186,44 @@ export function TopHud({
       label: `📻 ${radioInfo.name} (${radioInfo.buffText})`,
     });
   }
+
+  const activeBuffCount = activeBuffs.length;
+  useEffect(() => {
+    if (activeBuffCount < 2 || cleanView) {
+      setBuffsOpen(false);
+    }
+  }, [activeBuffCount, cleanView]);
+
+  if (cleanView) {
+    return (
+      <div className="clean-view-bar">
+        <button
+          id="btn-exit-clean-view"
+          className="icon-btn clean-view-exit"
+          onClick={onToggleCleanView}
+          title="Show HUD"
+        >
+          <Eye size={16} />
+          <span>Show HUD</span>
+        </button>
+      </div>
+    );
+  }
+
+  const xpPct = Math.min(100, Math.round((state.xp / Math.max(1, state.xpToNext)) * 100));
+  const feverReady = state.feverMeter >= 100 && state.feverTimer <= 0;
+  const feverActive = state.feverTimer > 0;
+  const day = getDayPhaseInfo(state.timeOfDay);
+  const inspWarning = state.inspector?.phase === 'warning';
+  const festival =
+    state.activeFestival && state.activeFestival !== 'none'
+      ? FESTIVAL_MAP[state.activeFestival]
+      : null;
+  const branch =
+    state.activeBranch && state.activeBranch !== 'kl' ? BRANCH_MAP[state.activeBranch] : null;
+  const today = getLocalDateKey();
+  const spinAvailable = state.lastSpinDate !== today;
+  const lang = state.language;
 
   return (
     <div className="top-hud-stack">

@@ -659,12 +659,18 @@ export function App() {
 
   // UI ACTION HANDLERS
   const handleSelectDish = (category: DishCategory, dishId: string) => {
-    stateRef.current.activeMenu[category] = dishId;
-    if (category === 'drink' && stateRef.current.signatureCombo) {
-      stateRef.current.signatureCombo.drinkId = dishId;
+    const state = stateRef.current;
+    const prevDishId = state.activeMenu[category];
+    state.activeMenu[category] = dishId;
+    if (state.signatureCombo) {
+      if (category === 'drink') {
+        state.signatureCombo.drinkId = dishId;
+      } else if (state.signatureCombo.foodId === prevDishId) {
+        state.signatureCombo.foodId = dishId;
+      }
     }
     sound.playClick();
-    saveGameState(stateRef.current);
+    saveGameState(state);
     showToast(`Now serving ${DISH_MAP[dishId]?.name}!`);
     forceUi();
   };
@@ -676,7 +682,15 @@ export function App() {
     if (state.level < dish.unlockLevel || state.rm < dish.unlockCost) return;
     state.rm -= dish.unlockCost;
     state.unlockedDishes.push(dishId);
+    const prevDishId = state.activeMenu[dish.category];
     state.activeMenu[dish.category] = dishId;
+    if (state.signatureCombo) {
+      if (dish.category === 'drink') {
+        state.signatureCombo.drinkId = dishId;
+      } else if (state.signatureCombo.foodId === prevDishId) {
+        state.signatureCombo.foodId = dishId;
+      }
+    }
     sound.playLevelUp();
     saveGameState(state);
     showToast(`Unlocked & added ${dish.name} to Menu! 🎉`);
@@ -708,10 +722,16 @@ export function App() {
   const handleChangeRole = (staffUid: string, role: StaffRole) => {
     const staff = stateRef.current.staff.find((s) => s.uid === staffUid);
     if (!staff) return;
-    // Clear any reservations held by this staff
+    // Clear any reservations & active stove orders held by this staff so stoves never stall
     for (const f of stateRef.current.furniture) {
+      const heldByStaff =
+        f.reservedBy === staff.uid || f.occupiedBy === staff.uid || f.uid === staff.targetUid;
       if (f.reservedBy === staff.uid) f.reservedBy = null;
       if (f.occupiedBy === staff.uid) f.occupiedBy = null;
+      if (heldByStaff && isStove(f.defId) && f.cookingOrderId) {
+        f.cookingOrderId = null;
+        f.cookProgress = 0;
+      }
     }
     staff.role = role;
     staff.state = 'idle';
@@ -1386,9 +1406,15 @@ export function App() {
                 state.muted = false;
                 sound.muted = false;
               }
+              sound.setMusicStation(state.radioStation ?? 'lofi');
               sound.setMusicEnabled(state.musicOn && !state.muted);
               saveGameState(state);
-              showToast(state.musicOn ? '🎵 Kopitiam Lo-Fi Music ON!' : '🔇 Lo-Fi Music OFF');
+              const station = RADIO_STATIONS.find((r) => r.id === (state.radioStation ?? 'lofi'));
+              showToast(
+                state.musicOn
+                  ? `📻 ${station?.emoji ?? '🎵'} ${station?.name ?? 'Radio Mamak'} ON!`
+                  : '🔇 Radio Mamak OFF'
+              );
               forceUi();
             }}
             onToggleMute={() => {

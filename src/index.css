@@ -1647,7 +1647,7 @@ h3,
 
 .tapau-widget {
   position: fixed;
-  left: 12px;
+  right: 12px;
   top: 124px;
   z-index: 21;
   width: min(255px, calc(100vw - 24px));
@@ -1821,6 +1821,7 @@ h3,
 @media (max-width: 720px) {
   .tapau-widget {
     top: auto;
+    right: auto;
     bottom: 90px;
     left: 8px;
     width: min(230px, calc(100vw - 68px));

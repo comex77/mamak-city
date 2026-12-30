@@ -51,8 +51,12 @@ export function MenuModal({
       1.35
   );
 
+  const activeMenuIds = Object.values(state.activeMenu).filter((id) => Boolean(DISH_MAP[id]));
+  const effectiveViralBase = activeMenuIds.includes(viralBase)
+    ? viralBase
+    : (state.activeMenu.main || activeMenuIds[0] || 'nasi_lemak');
   const selectedTopObj = VIRAL_TOPPINGS.find((t) => t.id === viralTop) ?? VIRAL_TOPPINGS[0];
-  const selectedBaseObj = DISH_MAP[viralBase] ?? comboFood;
+  const selectedBaseObj = DISH_MAP[effectiveViralBase] ?? comboFood;
   const ingOwned = state.ingredients[selectedTopObj.ingredient] ?? 0;
   const canInventViral = state.rm >= 60 && ingOwned >= 2;
 
@@ -145,7 +149,7 @@ export function MenuModal({
             <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center' }}>
               <select
                 aria-label="Viral base dish"
-                value={viralBase}
+                value={effectiveViralBase}
                 onChange={(e) => setViralBase(e.target.value)}
                 style={{
                   padding: '6px 8px',
@@ -207,7 +211,7 @@ export function MenuModal({
                 className="btn btn-warm btn-sm"
                 disabled={!canInventViral}
                 onClick={() => {
-                  onInventViral(viralBase, viralTop, viralName);
+                  onInventViral(effectiveViralBase, viralTop, viralName);
                   setViralName('');
                 }}
               >
