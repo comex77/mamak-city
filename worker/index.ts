@@ -1,6 +1,10 @@
 interface KVNamespaceLike {
   get(key: string): Promise<string | null>;
   put(key: string, value: string, options?: { expirationTtl?: number }): Promise<void>;
+  list(options?: {
+    prefix?: string;
+    limit?: number;
+  }): Promise<{ keys: Array<{ name: string }> }>;
 }
 
 interface Env {
@@ -18,16 +22,57 @@ function generateShortCode(): string {
   return out;
 }
 
-function jsonRes(body: unknown, status = 200): Response {
+function jsonRes(body: unknown, status = 200, extraHeaders?: Record<string, string>): Response {
   return new Response(JSON.stringify(body), {
     status,
-    headers: { 'Content-Type': 'application/json' },
+    headers: { 'Content-Type': 'application/json', ...(extraHeaders ?? {}) },
   });
 }
 
 export default {
   async fetch(request: Request, env: Env): Promise<Response> {
     const url = new URL(request.url);
+
+    // POST /api/online -> register active player heartbeat (150s TTL) & return live online count
+    if (url.pathname === '/api/online' && request.method === 'POST') {
+      if (!env.MAMAK_SAVES) {
+        return jsonRes({ ok: false, online: null }, 200, { 'Cache-Control': 'no-store' });
+      }
+      try {
+        const body = (await request.json().catch(() => ({}))) as { id?: string };
+        const rawId = (body?.id ?? '').trim();
+        const sessionId = /^[a-zA-Z0-9_-]{8,40}$/.test(rawId)
+          ? rawId
+          : `${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 10)}`;
+        await env.MAMAK_SAVES.put(`online:${sessionId}`, '1', { expirationTtl: 150 });
+        const listed = await env.MAMAK_SAVES.list({ prefix: 'online:', limit: 1000 });
+        const online = Math.max(1, listed.keys.length);
+        return jsonRes(
+          { ok: true, online, updatedAt: Date.now() },
+          200,
+          { 'Cache-Control': 'no-store' }
+        );
+      } catch {
+        return jsonRes({ ok: false, online: null }, 500, { 'Cache-Control': 'no-store' });
+      }
+    }
+
+    // GET /api/online -> read live online player count without adding a heartbeat
+    if (url.pathname === '/api/online' && request.method === 'GET') {
+      if (!env.MAMAK_SAVES) {
+        return jsonRes({ ok: false, online: null }, 200, { 'Cache-Control': 'no-store' });
+      }
+      try {
+        const listed = await env.MAMAK_SAVES.list({ prefix: 'online:', limit: 1000 });
+        return jsonRes(
+          { ok: true, online: listed.keys.length, updatedAt: Date.now() },
+          200,
+          { 'Cache-Control': 'no-store' }
+        );
+      } catch {
+        return jsonRes({ ok: false, online: null }, 500, { 'Cache-Control': 'no-store' });
+      }
+    }
 
     // POST /api/cloud-save -> store save payload under a short 6-letter code in Cloudflare KV
     if (url.pathname === '/api/cloud-save' && request.method === 'POST') {

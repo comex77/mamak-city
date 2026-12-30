@@ -5,6 +5,7 @@ import type { GameState, StarterPresetId } from '../game/types';
 interface StartScreenProps {
   hasSave: boolean;
   savedState: GameState;
+  onlineCount?: number | null;
   onContinue: () => void;
   onStartNew: (shopName: string, preset: StarterPresetId) => void;
   onRestoreSave: (codeInput: string) => Promise<{ ok: boolean; msg: string }>;
@@ -54,6 +55,7 @@ const PRESETS: Array<{
 export function StartScreen({
   hasSave,
   savedState,
+  onlineCount,
   onContinue,
   onStartNew,
   onRestoreSave,
@@ -85,6 +87,20 @@ export function StartScreen({
                 <span className="lightbox-meta-tag">NO. 1, JALAN MAKAN · KL</span>
               </div>
               <div className="lightbox-right-group">
+                {typeof onlineCount === 'number' && onlineCount > 0 && (
+                  <span
+                    id="online-players-badge"
+                    className="lightbox-astro-tag"
+                    style={{
+                      background: 'rgba(22, 163, 74, 0.28)',
+                      borderColor: '#4ade80',
+                      color: '#dcfce7',
+                    }}
+                    title="Live bosses currently playing Mamak City"
+                  >
+                    🟢 {onlineCount} {onlineCount === 1 ? 'BOSS' : 'BOSSES'} ONLINE
+                  </span>
+                )}
                 <span className="lightbox-astro-tag">📺 LIVE BOLA · FREE WIFI</span>
                 <span className="lightbox-24h-badge">BUKA 24 JAM</span>
               </div>

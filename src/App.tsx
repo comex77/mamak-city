@@ -1170,6 +1170,52 @@ export function App() {
   const state = stateRef.current;
   const dayPhase = getDayPhaseInfo(state.timeOfDay);
 
+  const [onlineCount, setOnlineCount] = useState<number | null>(null);
+
+  useEffect(() => {
+    let sid = '';
+    try {
+      sid = sessionStorage.getItem('mamak_city_sid') ?? '';
+      if (!sid) {
+        sid = `m_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 10)}`;
+        sessionStorage.setItem('mamak_city_sid', sid);
+      }
+    } catch {
+      sid = `m_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 10)}`;
+    }
+
+    let cancelled = false;
+    const ping = async () => {
+      if (document.visibilityState === 'hidden') return;
+      try {
+        const res = await fetch('/api/online', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ id: sid }),
+        });
+        if (!res.ok) return;
+        const data = (await res.json()) as { ok?: boolean; online?: number | null };
+        if (!cancelled && data.ok && typeof data.online === 'number') {
+          setOnlineCount(data.online);
+        }
+      } catch {
+        // ignore offline / local dev without worker
+      }
+    };
+
+    ping();
+    const timer = window.setInterval(ping, 60000);
+    const onVis = () => {
+      if (document.visibilityState === 'visible') ping();
+    };
+    document.addEventListener('visibilitychange', onVis);
+    return () => {
+      cancelled = true;
+      window.clearInterval(timer);
+      document.removeEventListener('visibilitychange', onVis);
+    };
+  }, []);
+
   const [celebrationBanner, setCelebrationBanner] = useState<{ id: number; text: string } | null>(
     null
   );
@@ -1217,6 +1263,7 @@ export function App() {
         <StartScreen
           hasSave={hasSave}
           savedState={state}
+          onlineCount={onlineCount}
           onContinue={handleContinueGame}
           onStartNew={handleStartNewGame}
           onRestoreSave={handleRestoreSave}
