@@ -2289,10 +2289,10 @@ function updateV5Encounters(state: GameState, dt: number) {
     };
     state.weather = nextMap[state.weather ?? 'clear'] ?? 'clear';
     state.weatherTimer = 50 + Math.random() * 22;
-    sound.setRainSoundEnabled(state.weather === 'ribut_petir');
+    sound.setRainSoundEnabled(!state.muted && state.weather === 'ribut_petir');
   }
   if (state.weather === 'ribut_petir') {
-    sound.setRainSoundEnabled(true);
+    sound.setRainSoundEnabled(!state.muted);
     if (Math.random() < dt * 0.12) {
       state.lightningFlash = 0.9;
       sound.playThunder();
@@ -2312,6 +2312,7 @@ function updateV5Encounters(state: GameState, dt: number) {
       state.flies.splice(flyIdx, 1);
       state.rm += 4;
       state.stats.rm_earned += 4;
+      incrementDailyChallenge(state, 'clean', 1);
       spawnFloatingText(state, targetFly.tx, targetFly.ty, '🐈‍⬛ Tompok Swat! +RM 4', '#A7F3D0', 1.0);
       spawnParticles(state, targetFly.tx, targetFly.ty, 'sparkle', 6);
       sound.playSwat();

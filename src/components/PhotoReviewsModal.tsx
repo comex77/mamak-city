@@ -18,7 +18,7 @@ export function PhotoReviewsModal({
   onClose,
 }: PhotoReviewsModalProps) {
   const [tab, setTab] = useState<'photo' | 'reviews'>('photo');
-  const branch = BRANCH_MAP[state.activeBranch ?? 'kl'];
+  const branch = BRANCH_MAP[state.activeBranch ?? 'kl'] ?? BRANCH_MAP.kl;
 
   const handleDownload = () => {
     if (!snapshotDataUrl) return;
@@ -109,7 +109,12 @@ export function PhotoReviewsModal({
               </div>
 
               <div style={{ display: 'flex', gap: 8, width: '100%' }}>
-                <button className="btn btn-primary" style={{ flex: 1 }} onClick={handleDownload}>
+                <button
+                  className="btn btn-primary"
+                  style={{ flex: 1 }}
+                  disabled={!snapshotDataUrl}
+                  onClick={handleDownload}
+                >
                   <Download size={15} /> Download Polaroid PNG
                 </button>
                 <button className="btn btn-ghost" onClick={onRetake}>

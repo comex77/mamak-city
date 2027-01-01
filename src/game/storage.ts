@@ -485,11 +485,34 @@ export function loadGameState(): { state: GameState; offline: OfflineSummary | n
       watchParty: null,
       threadsLive: null,
       viralQueueTimer: 0,
-      buffetStock: parsed.buffetStock ?? 8,
+      rm: Number.isFinite(parsed.rm) ? Math.max(0, Math.round(parsed.rm!)) : base.rm,
+      level: Number.isFinite(parsed.level) ? Math.max(1, Math.floor(parsed.level!)) : base.level,
+      xp: Number.isFinite(parsed.xp) ? Math.max(0, Math.round(parsed.xp!)) : base.xp,
+      popularity: Number.isFinite(parsed.popularity)
+        ? Math.max(1, Math.min(50, parsed.popularity!))
+        : base.popularity,
+      cleanliness: Number.isFinite(parsed.cleanliness)
+        ? Math.max(0, Math.min(100, parsed.cleanliness!))
+        : base.cleanliness,
+      gridSize: Number.isFinite(parsed.gridSize)
+        ? Math.max(6, Math.min(14, Math.floor(parsed.gridSize!)))
+        : base.gridSize,
+      prestigeLevel: Number.isFinite(parsed.prestigeLevel)
+        ? Math.max(0, Math.min(5, Math.floor(parsed.prestigeLevel!)))
+        : 0,
+      buffetStock: Number.isFinite(parsed.buffetStock)
+        ? Math.max(0, Math.min(8, Math.floor(parsed.buffetStock!)))
+        : 8,
       buffetTimer: 10,
-      radioStation: parsed.radioStation ?? 'lofi',
+      radioStation:
+        parsed.radioStation === 'rock_kapak' || parsed.radioStation === 'festive'
+          ? parsed.radioStation
+          : 'lofi',
       dailyChallenges:
-        parsed.dailyChallenges && parsed.dailyChallenges.date === getTodayKeyLocal()
+        parsed.dailyChallenges &&
+        parsed.dailyChallenges.date === getTodayKeyLocal() &&
+        Array.isArray(parsed.dailyChallenges.tasks) &&
+        parsed.dailyChallenges.tasks.length === 3
           ? parsed.dailyChallenges
           : createFreshDailyChallenges(),
       weather: 'clear',

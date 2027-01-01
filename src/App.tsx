@@ -287,6 +287,8 @@ export function App() {
       } else if (e.key === 'Escape') {
         setBuildMode((b) => ({ ...b, active: false, selectedDefId: null, movingUid: null }));
         setActiveModal('none');
+        setShowRotiGame(false);
+        setShowKuahGame(false);
         setSelected(null);
         setCleanView(false);
       }
@@ -500,7 +502,10 @@ export function App() {
 
       if (fromStorage) {
         state.inventory[defId] = storedQty - 1;
-        if (state.inventory[defId] <= 0) delete state.inventory[defId];
+        if (state.inventory[defId] <= 0) {
+          delete state.inventory[defId];
+          setBuildMode((b) => ({ ...b, selectedDefId: null }));
+        }
       } else {
         state.rm -= def.cost;
         if (defId === 'buffet_counter' && (state.buffetStock ?? 0) <= 0) {
@@ -1161,6 +1166,9 @@ export function App() {
     setHasSave(true);
     setOfflineSummary(null);
     setActiveModal('none');
+    setShowTehTarikGame(false);
+    setShowRotiGame(false);
+    setShowKuahGame(false);
     setSelected(null);
     setBuildMode({
       active: false,
@@ -1195,6 +1203,9 @@ export function App() {
     setHasSave(true);
     setOfflineSummary(null);
     setActiveModal('none');
+    setShowTehTarikGame(false);
+    setShowRotiGame(false);
+    setShowKuahGame(false);
     setSelected(null);
     setShowStartScreen(false);
     sound.playLevelUp();
@@ -1338,6 +1349,7 @@ export function App() {
             onActivateFever={() => {
               if (state.feverMeter >= 100 && state.feverTimer <= 0) {
                 sound.playOrderPop();
+                setSelected(null);
                 setShowTehTarikGame(true);
               } else {
                 showToast('Serve customers & tap Wok Hei to charge Fever to 100%!');
@@ -1366,10 +1378,12 @@ export function App() {
             }}
             onOpenRotiShow={() => {
               sound.playOrderPop();
+              setSelected(null);
               setShowRotiGame(true);
             }}
             onOpenKuahOrder={() => {
               sound.playOrderPop();
+              setSelected(null);
               setShowKuahGame(true);
             }}
             onServePasarMalam={() => {
