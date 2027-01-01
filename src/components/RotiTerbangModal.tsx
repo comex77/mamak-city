@@ -1,3 +1,4 @@
+import { X } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { sound } from '../game/audio';
 
@@ -76,6 +77,14 @@ export function RotiTerbangModal({ customerName, onComplete, onClose }: RotiTerb
       >
         <div className="modal-header">
           <h2>🥞 Roti Canai Terbang Show!</h2>
+          <button
+            className="modal-close"
+            onClick={() => status === 'playing' && onClose()}
+            disabled={status !== 'playing'}
+            aria-label="Close roti show"
+          >
+            <X size={18} />
+          </button>
         </div>
         <div className="modal-body" style={{ alignItems: 'center', gap: 14 }}>
           <div style={{ fontSize: 13, color: '#6c5343', fontWeight: 600 }}>
@@ -148,6 +157,10 @@ export function RotiTerbangModal({ customerName, onComplete, onClose }: RotiTerb
                 className="btn btn-primary"
                 style={{ flex: 1 }}
                 onClick={() => {
+                  if (timerRef.current !== null) {
+                    window.clearTimeout(timerRef.current);
+                    timerRef.current = null;
+                  }
                   setStatus('done');
                   onComplete(tosses);
                 }}

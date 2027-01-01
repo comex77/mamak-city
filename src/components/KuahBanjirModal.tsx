@@ -1,3 +1,4 @@
+import { X } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { sound } from '../game/audio';
 import { KUAH_CURRIES } from '../game/data';
@@ -47,6 +48,14 @@ export function KuahBanjirModal({
       >
         <div className="modal-header">
           <h2>🍛 Nasi Kandar Kuah Banjir!</h2>
+          <button
+            className="modal-close"
+            onClick={() => !done && onClose()}
+            disabled={done}
+            aria-label="Close kuah banjir"
+          >
+            <X size={18} />
+          </button>
         </div>
         <div className="modal-body" style={{ alignItems: 'center', gap: 12 }}>
           <div style={{ fontSize: 13.5, color: '#4a3525', fontWeight: 600 }}>

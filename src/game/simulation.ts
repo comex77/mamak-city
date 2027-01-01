@@ -359,7 +359,7 @@ function spawnCustomer(state: GameState, blocked: Set<string>) {
         ? 'VIP Review time! 📸'
         : null,
     bubbleEmoji: archetype === 'mak_cik_bawang' ? '🗣️' : info.isVip ? '⭐' : null,
-    bubbleTimer: info.isVip ? 3.5 : 0,
+    bubbleTimer: archetype === 'mak_cik_bawang' || info.isVip ? 3.5 : 0,
     animPhase: Math.random() * Math.PI * 2,
     facing: 1,
     satisfied: false,
@@ -1244,8 +1244,14 @@ function updateStaff(state: GameState, dt: number, blocked: Set<string>) {
 
 function handleCleaningStep(state: GameState, s: StaffMember, dt: number, moveSpeed: number) {
   const target = state.furniture.find((f) => f.uid === s.targetUid);
-  if (!target) {
+  const alreadyClean =
+    !target ||
+    (isTable(target.defId) && !target.dirty) ||
+    (target.defId === 'toilet' && ((target.dirtLevel ?? 0) < 10 || Boolean(target.occupiedBy)));
+  if (alreadyClean) {
+    if (target && target.reservedBy === s.uid) target.reservedBy = null;
     s.targetUid = null;
+    s.path = [];
     s.state = 'idle';
     return;
   }

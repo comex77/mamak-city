@@ -264,10 +264,16 @@ export function App() {
     };
   }, []);
 
-  // Keyboard shortcuts (R to rotate in build mode, P to toggle Pause/Tutup, Esc to close)
+  // Keyboard shortcuts (R to rotate in build mode, P to toggle Pause/Tutup, Esc to close) + blur pointer cleanup
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return;
+      if (
+        e.target instanceof HTMLInputElement ||
+        e.target instanceof HTMLTextAreaElement ||
+        e.target instanceof HTMLSelectElement
+      ) {
+        return;
+      }
       if (e.key === 'r' || e.key === 'R') {
         if (buildModeRef.current.active) {
           setBuildMode((b) => ({ ...b, rotation: ((b.rotation + 1) % 4) as Direction }));
@@ -285,8 +291,18 @@ export function App() {
         setCleanView(false);
       }
     };
+    const onWindowBlur = () => {
+      activePointersRef.current.clear();
+      pinchRef.current = null;
+      pointerRef.current.dragging = false;
+      pinchSuppressClickRef.current = false;
+    };
     window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
+    window.addEventListener('blur', onWindowBlur);
+    return () => {
+      window.removeEventListener('keydown', onKeyDown);
+      window.removeEventListener('blur', onWindowBlur);
+    };
   }, []);
 
   const handleCanvasPointerDown = (e: React.PointerEvent<HTMLCanvasElement>) => {
